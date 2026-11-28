@@ -27,7 +27,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d queueservice_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
@@ -52,15 +52,16 @@ jobs:
           npm run build
           npm test
 
-      - name: Install server dependencies & Generate Prisma
+      - name: Install server dependencies, Migrate, Seed & Run Server Tests
         working-directory: ./server
         env:
-          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/queueservice_test"
-          TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/queueservice_test"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/queueservice_test"
+          TEST_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/queueservice_test"
         run: |
           npm ci
           npx prisma generate
           npx prisma migrate deploy
+          npx prisma db seed
           npm run build
           npm test
 
