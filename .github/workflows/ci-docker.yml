@@ -1,6 +1,7 @@
 name: CI and Quality Gate (Lab 5)
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - main

@@ -489,6 +489,25 @@ app.post(
   }
 );
 
+// ═════════════════════════════════════════════════════════
+// HEALTH / READINESS (required by deploy.sh smoke test)
+// ═════════════════════════════════════════════════════════
+
+// GET /api/health — liveness probe (no DB call)
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok", ts: new Date().toISOString() });
+});
+
+// GET /api/ready — readiness probe (verifies DB connectivity)
+app.get("/api/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ready", db: "connected" });
+  } catch (err) {
+    res.status(503).json({ status: "not ready", db: "unreachable" });
+  }
+});
+
 // ── Serve Static Client (Production / Container) ───────────
 const candidateClientPaths = [
   path.resolve(__dirname, "../../../client/dist"),

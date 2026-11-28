@@ -576,4 +576,3 @@ describe("UI-06: Auto-refresh polling stops on unmount / view change", () => {
     10_000
   );
 });
-
