@@ -4,6 +4,8 @@
 > **Application:** Queue and Service Management System (ระบบจัดการคิวและบริการ)  
 > **Product Team:** TH-018_P9  
 > **Members:** Patitta Daensikaew (67070505221), Nannaphat Kaenphanao (67070505219)  
+> **Independent UAT Partner Team:** TH-059 ("help me")  
+> **Partner Testers:** Sarin Chaiyarat (67070505207), Tantiyawat Chansiri (67070505216)  
 > **Public Repository:** [https://github.com/Patitta-23/TH-018_P9](https://github.com/Patitta-23/TH-018_P9)  
 > **Target Release:** `v1.0.0-sprint1` (Baseline Commit: `8fe4ee8`)  
 > **Deployed Environment:** Google Cloud Platform (Cloud Run + Cloud SQL PostgreSQL)  
@@ -206,8 +208,10 @@ When an unexpected outcome or specification violation is identified, the testing
 
 *(To be filled and signed by the independent UAT Team upon completing execution)*
 
-* **UAT Testing Team:** `[Partner Team Number / Name]`
-* **UAT Lead Tester:** `[Student Name & ID]`
+* **UAT Testing Team:** TH-059 ("help me")
+* **UAT Testers:** 
+  1. นายศารินทร์ ไชยารัตน์ (Sarin Chaiyarat, ID: 67070505207)
+  2. นายตันติยวัตร จันทร์ศิริ (Tantiyawat Chansiri, ID: 67070505216)
 * **Tested Release Version:** `v1.0.0-sprint1` (Commit: `8fe4ee8` / Deployed Cloud Run Revision: `[Revision]`)
 * **Execution Date:** `[YYYY-MM-DD]`
 
