@@ -4,20 +4,22 @@
 > **Testers:** Patitta Daensikaew (67070505221), Nannaphat Kaenphanao (67070505219)  
 > **Product Team Under Test:** TH-059 ("help me")  
 > **Partner Students:** นายศารินทร์ ไชยารัตน์ (67070505207), นายตันติยวัตร จันทร์ศิริ (67070505216)  
-> **Partner Repository:** `[Insert Partner Repo URL]`  
-> **Partner Deployed URL:** `[Insert Partner Cloud Run URL]`  
-> **Partner Tested Version:** `[Insert Partner Release Tag / Commit SHA]`  
+> **Partner Repository:** [https://github.com/Sxr1n/cpe334-money-logger](https://github.com/Sxr1n/cpe334-money-logger)  
+> **Partner Deployed URL:** [https://s87ce2df5-4d7hbszvwq-as.a.run.app/](https://s87ce2df5-4d7hbszvwq-as.a.run.app/)  
+> **Partner Tested Version:** `v0.3.0-rc1` (Commit: `a56ebe5112242ab3217f02b6ecea2c27defdccdd` / Cloud Run Revision: `s87ce2df5-00007-lk8`)  
+> **Partner UAT Cases Spec:** [https://github.com/Sxr1n/cpe334-money-logger/blob/bd49b09/docs/uat/sprint-1-uat-cases.md](https://github.com/Sxr1n/cpe334-money-logger/blob/bd49b09/docs/uat/sprint-1-uat-cases.md)  
 
 ---
 
-## 1. Summary of Executed Partner Cases
+## 1. Summary of Executed Partner Cases (Part B)
 
-| Case ID | Category | Tested Date & Time | Tester Name | Inputs Used | Actual Result | Verdict |
-|---|---|---|---|---|---|:---:|
-| **CASE-01** | Normal Domain Journey | *[YYYY-MM-DD HH:MM]* | Patitta Daensikaew | *[Inputs]* | *[Observed actual behavior]* | **PASS / FAIL** |
-| **CASE-02** | Business Rule / Boundary | *[YYYY-MM-DD HH:MM]* | Nannaphat Kaenphanao | *[Inputs]* | *[Observed actual behavior]* | **PASS / FAIL** |
-| **CASE-03** | Forbidden Role / Ownership | *[YYYY-MM-DD HH:MM]* | Patitta Daensikaew | *[Inputs]* | *[Observed actual behavior]* | **PASS / FAIL** |
-| **CASE-04** | State History / Persistence | *[YYYY-MM-DD HH:MM]* | Nannaphat Kaenphanao | *[Inputs]* | *[Observed actual behavior]* | **PASS / FAIL** |
+| Case ID | Category | Tested Date & Time | Tester Name | Inputs Used | Actual Result | Verdict | Evidence ID |
+|---|---|---|---|---|---|:---:|---|
+| **UAT-01** | Normal Domain Journey | 2026-11-29 | Patitta Daensikaew | *[Pending passwords]* | *[Pending]* | | `FIG-PARTNER-01` |
+| **UAT-02** | Business Rule / Boundary | 2026-11-29 | Nannaphat Kaenphanao | *[Pending passwords]* | *[Pending]* | | `FIG-PARTNER-02` |
+| **UAT-03** | Forbidden Role / Ownership | 2026-11-29 | Patitta Daensikaew | *[Pending passwords]* | *[Pending]* | | `FIG-PARTNER-03` |
+| **UAT-04** | State History / Persistence | 2026-11-29 | Nannaphat Kaenphanao | *[Pending passwords]* | *[Pending]* | | `FIG-PARTNER-04` |
+| **UAT-05** | Administrator User Access (Role) | 2026-11-29 | Patitta Daensikaew | *[Pending passwords]* | *[Pending]* | | `FIG-PARTNER-05` |
 
 ---
 
