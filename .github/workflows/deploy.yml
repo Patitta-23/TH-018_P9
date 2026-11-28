@@ -1,15 +1,5 @@
 ################################################################################
-# Queue Service — CI/CD pipeline
-# deploy.yml  (adapted from lab5-starter-kit s4ea94b90)
-################################################################################
-# WHAT THIS WORKFLOW DOES
-#   push to main (or manual): run CI → build image → migrate → deploy → smoke-test
-#   Manual rollback: enter image_tag (40-char SHA) → skip tests/build/migration
-#
-# ⚠️  DO NOT RENAME (lab guide refers to these names):
-#   - job `test-and-docker`  (defined in ci-docker.yml)
-#   - environment: demo
-#   - variables: GCP_PROJECT_ID, GCP_REGION, WIF_PROVIDER, WIF_SERVICE_ACCOUNT
+# Deploy demo — automatic deployment to Google Cloud Run (Team s4ea94b90)
 ################################################################################
 
 name: Deploy demo
@@ -20,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'Rollback: full 40-char commit SHA. Empty = normal deploy.'
+        description: 'Rollback: full commit SHA of an existing image. Empty = test, build and deploy current main.'
         type: string
         required: false
         default: ''
@@ -33,12 +23,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ── Job 1: CI (tests + docker check) ────────────────────────────────────────
   test:
     if: github.ref == 'refs/heads/main' && !inputs.image_tag
     uses: ./.github/workflows/ci-docker.yml
 
-  # ── Job 2: Build, migrate, deploy, smoke-test ────────────────────────────────
   deploy:
     needs: test
     if: >-
@@ -48,45 +36,38 @@ jobs:
     environment: demo
     permissions:
       contents: read
-      id-token: write     # required for Workload Identity Federation
+      id-token: write
 
     env:
-      # ⚠️ Variable names must not change (referenced by lab guide)
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      REGION:     ${{ vars.GCP_REGION }}
-      # CHANGE ME: names already match team s4ea94b90
-      SERVICE_NAME:      s4ea94b90
-      MIGRATE_JOB_NAME:  s4ea94b90-migrate
-      IMAGE_TAG:  ${{ inputs.image_tag || github.sha }}
-      ROLLBACK:   ${{ inputs.image_tag != '' }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE_NAME: s4ea94b90
+      MIGRATE_JOB_NAME: s4ea94b90-migrate
+      IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
+      ROLLBACK: ${{ inputs.image_tag != '' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Fail early if required settings are missing
       - name: Validate deployment settings
         env:
-          WIF_PROVIDER:        ${{ vars.WIF_PROVIDER }}
+          WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
           WIF_SERVICE_ACCOUNT: ${{ vars.WIF_SERVICE_ACCOUNT }}
         run: |
           test -n "$PROJECT_ID" && test -n "$REGION"
           test -n "$WIF_PROVIDER" && test -n "$WIF_SERVICE_ACCOUNT"
-          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || \
-            { echo 'IMAGE_TAG must be a full 40-character commit SHA.'; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo 'Image tag must be a full 40-character commit SHA.'; exit 1; }
 
-      # Keyless GCP authentication (no JSON key stored in GitHub)
-      - name: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud without a key
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account:            ${{ vars.WIF_SERVICE_ACCOUNT }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
 
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
-      # Build and push Docker image (skipped for rollbacks)
-      # CHANGE ME: image path s4ea94b90/s4ea94b90 = <registry-repo>/<service>
       - name: Build and push image
         if: env.ROLLBACK != 'true'
         run: |
@@ -95,31 +76,28 @@ jobs:
           docker build --tag "$IMAGE" .
           docker push "$IMAGE"
 
-      # Migrate → deploy (all logic in release.sh)
       - name: Verify image, migrate and deploy
         run: bash deploy/release.sh
 
-      # Smoke test
-      - name: Set up Python 3.12
+      - name: Setup Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Smoke test public URL
         env:
-          SMOKE_EMAIL:    ${{ vars.SMOKE_EMAIL }}
+          SMOKE_EMAIL: ${{ vars.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
         run: python3 deploy/smoke_test.py "$SERVICE_URL"
 
-      # Deployment summary
       - name: Record deployment
         run: |
           {
-            echo '### Queue Service deployment'
-            echo "- Image tag: \`$IMAGE_TAG\`"
+            echo '### Queue Service demo deployment'
+            echo "- Commit image tag: \`$IMAGE_TAG\`"
             echo "- Digest: \`$DEPLOYED_IMAGE\`"
             echo "- Rollback: $ROLLBACK"
             echo "- URL: $SERVICE_URL"
-            echo "- Health: $SERVICE_URL/api/health"
-            echo "- Smoke test: passed"
+            echo "- Health: $SERVICE_URL/health"
+            echo '- Smoke test: passed (health, api-health, readiness+DB, HTML, public board).'
           } >> "$GITHUB_STEP_SUMMARY"

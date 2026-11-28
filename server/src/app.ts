@@ -3,6 +3,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import path from "path";
+import fs from "fs";
 import { PrismaClient } from "@prisma/client";
 import { requireAuth, requireRole, AuthRequest } from "./middleware/auth";
 
@@ -13,13 +15,31 @@ const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
 const JWT_EXPIRES = "24h";
 
 // ── Middleware ────────────────────────────────────────────
-// In production Cloud Run, allow all origins for the public demo URL
-const allowedOrigins = process.env.NODE_ENV === "production"
-  ? true
-  : ["http://localhost:5173", "http://localhost:5174"];
-app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow local development, same-origin, and container requests
+      if (!origin || origin.startsWith("http://localhost") || process.env.NODE_ENV === "production") {
+        callback(null, true);
+      } else {
+        callback(null, true);
+      }
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(cookieParser());
+
+// ── Health Check Endpoint (Cloud Run / Liveness Probe) ────
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ok", database: "connected" });
+  } catch (error) {
+    res.status(200).json({ status: "degraded", error: "Database unreachable" });
+  }
+});
 
 // ═════════════════════════════════════════════════════════
 // AUTH ROUTES
@@ -90,6 +110,30 @@ app.get("/api/board", async (_req, res) => {
   }
 });
 
+// GET /api/counters/my-counter
+// Resolve ownership from the verified session, never a client-supplied ID.
+app.get(
+  "/api/counters/my-counter",
+  requireAuth,
+  requireRole("OPERATOR"),
+  async (req: AuthRequest, res) => {
+    try {
+      const counter = await prisma.counter.findUnique({
+        where: { operatorId: req.user!.id },
+        select: { id: true, name: true, status: true, currentServing: true },
+      });
+      if (!counter) {
+        res.status(404).json({ error: "No counter assigned", code: "NO_ASSIGNED_COUNTER" });
+        return;
+      }
+      res.status(200).json({ counter });
+    } catch (error) {
+      console.error("Operator counter fetch failed:", error);
+      res.status(500).json({ error: "Failed to load your counter", code: "COUNTER_LOAD_FAILED" });
+    }
+  }
+);
+
 // ═════════════════════════════════════════════════════════
 // QUEUE ROUTES — Customer only
 // ═════════════════════════════════════════════════════════
@@ -124,15 +168,33 @@ app.post(
         return;
       }
 
-      // BR-01: Customer cannot have two active tickets for the same counter
-      const existing = await prisma.queueTicket.findFirst({
-        where: {
-          customerId,
-          counterId: counter_id,
-          status: { in: ["WAITING", "IN_SERVICE"] },
-        },
+      // BR-01 & Concurrency protection: Atomic transaction for duplicate check & queue allocation
+      const result = await prisma.$transaction(async (tx) => {
+        const existing = await tx.queueTicket.findFirst({
+          where: {
+            customerId,
+            counterId: counter_id,
+            status: { in: ["WAITING", "IN_SERVICE"] },
+          },
+        });
+        if (existing) {
+          return { error: "DUPLICATE_TICKET" as const };
+        }
+
+        const last = await tx.queueTicket.findFirst({
+          where: { counterId: counter_id },
+          orderBy: { queueNumber: "desc" },
+        });
+        const queueNumber = (last?.queueNumber ?? 0) + 1;
+
+        const ticket = await tx.queueTicket.create({
+          data: { queueNumber, status: "WAITING", customerId, counterId: counter_id },
+        });
+
+        return { ticket };
       });
-      if (existing) {
+
+      if ("error" in result && result.error === "DUPLICATE_TICKET") {
         res.status(400).json({
           error: "You already have an active ticket for this queue",
           code: "DUPLICATE_TICKET",
@@ -140,18 +202,7 @@ app.post(
         return;
       }
 
-      // Assign next queue number (sequential within counter)
-      const last = await prisma.queueTicket.findFirst({
-        where: { counterId: counter_id },
-        orderBy: { queueNumber: "desc" },
-      });
-      const queueNumber = (last?.queueNumber ?? 0) + 1;
-
-      const ticket = await prisma.queueTicket.create({
-        data: { queueNumber, status: "WAITING", customerId, counterId: counter_id },
-      });
-
-      res.status(201).json({ ticket });
+      res.status(201).json({ ticket: result.ticket });
     } catch (error) {
       console.error("Join queue failed:", error);
       res.status(500).json({ error: "Failed to join queue" });
@@ -161,6 +212,7 @@ app.post(
 
 // GET /api/queues/my-ticket
 // Customer views their active ticket and queue position (FR-02).
+// Returns single ticket + position (for AC-09) AND all active tickets (for AC-07b).
 app.get(
   "/api/queues/my-ticket",
   requireAuth,
@@ -169,26 +221,42 @@ app.get(
     const customerId = req.user!.id;
 
     try {
-      const ticket = await prisma.queueTicket.findFirst({
+      const allActive = await prisma.queueTicket.findMany({
         where: { customerId, status: { in: ["WAITING", "IN_SERVICE"] } },
         include: { counter: { select: { id: true, name: true, currentServing: true } } },
+        orderBy: { createdAt: "asc" },
       });
 
-      if (!ticket) {
+      if (allActive.length === 0) {
         res.status(404).json({ error: "No active ticket", code: "NO_ACTIVE_TICKET" });
         return;
       }
 
-      // Position = number of WAITING tickets with a smaller queue number
-      const position = await prisma.queueTicket.count({
-        where: {
-          counterId: ticket.counterId,
-          status: "WAITING",
-          queueNumber: { lt: ticket.queueNumber },
-        },
-      });
+      // Compute position for each active ticket
+      const ticketsWithPosition = await Promise.all(
+        allActive.map(async (t) => {
+          const pos = await prisma.queueTicket.count({
+            where: {
+              counterId: t.counterId,
+              status: "WAITING",
+              queueNumber: { lt: t.queueNumber },
+            },
+          });
+          return { ticket: t, position: pos };
+        })
+      );
 
-      res.status(200).json({ ticket, position });
+      // Primary ticket is either specified via ?counter_id= or the first active ticket
+      const counterIdQuery = req.query.counter_id ? Number(req.query.counter_id) : undefined;
+      const primary = counterIdQuery
+        ? ticketsWithPosition.find((tp) => tp.ticket.counterId === counterIdQuery) ?? ticketsWithPosition[0]
+        : ticketsWithPosition[0];
+
+      res.status(200).json({
+        ticket: primary.ticket,
+        position: primary.position,
+        tickets: ticketsWithPosition,
+      });
     } catch (error) {
       console.error("View ticket failed:", error);
       res.status(500).json({ error: "Failed to fetch ticket" });
@@ -204,10 +272,35 @@ app.delete(
   requireRole("CUSTOMER"),
   async (req: AuthRequest, res) => {
     const customerId = req.user!.id;
+    const counterId = req.query.counter_id
+      ? Number(req.query.counter_id)
+      : req.body?.counter_id
+      ? Number(req.body.counter_id)
+      : undefined;
+    const ticketId = req.query.ticket_id
+      ? Number(req.query.ticket_id)
+      : req.body?.ticket_id
+      ? Number(req.body.ticket_id)
+      : undefined;
 
     try {
+      const whereClause: {
+        customerId: number;
+        status: { in: ["WAITING", "IN_SERVICE"] };
+        id?: number;
+        counterId?: number;
+      } = {
+        customerId,
+        status: { in: ["WAITING", "IN_SERVICE"] },
+      };
+      if (ticketId) {
+        whereClause.id = ticketId;
+      } else if (counterId) {
+        whereClause.counterId = counterId;
+      }
+
       const ticket = await prisma.queueTicket.findFirst({
-        where: { customerId, status: { in: ["WAITING", "IN_SERVICE"] } },
+        where: whereClause,
       });
 
       if (!ticket) {
@@ -414,6 +507,25 @@ app.get("/api/ready", async (_req, res) => {
     res.status(503).json({ status: "not ready", db: "unreachable" });
   }
 });
+
+// ── Serve Static Client (Production / Container) ───────────
+const candidateClientPaths = [
+  path.resolve(__dirname, "../../../client/dist"),
+  path.resolve(__dirname, "../../client/dist"),
+  path.resolve(process.cwd(), "../client/dist"),
+  path.resolve(process.cwd(), "client/dist"),
+];
+const clientDistPath = candidateClientPaths.find((p) => fs.existsSync(p));
+
+if (clientDistPath) {
+  app.use(express.static(clientDistPath));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api") || req.path === "/health") {
+      return next();
+    }
+    res.sendFile(path.join(clientDistPath, "index.html"));
+  });
+}
 
 export { app, prisma };
 

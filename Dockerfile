@@ -1,66 +1,62 @@
-# ==============================================================================
-# Queue Service — Multi-stage Dockerfile
-# ==============================================================================
-# Stage 1: Build client (Vite/React) + server (TypeScript → JS)
-# Stage 2: Runtime (lean node:20-slim, no devDependencies)
-# ==============================================================================
+# Multi-stage Dockerfile for Queue and Service Management System
+# CPE 334 Lab 5: Cloud Deployment and CI/CD Pipeline on GCP (R-01, R-02, C-03)
 
-# ── Stage 1: builder ──────────────────────────────────────────────────────────
-FROM node:20-slim AS builder
+# ── Stage 1: Build Frontend ───────────────────────────────
+FROM node:20-slim AS client-builder
+WORKDIR /app/client
 
-# Install dependencies for Prisma binary download
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY client/package*.json ./
+RUN npm ci
 
+COPY client/ ./
+RUN npm run build
+
+# ── Stage 2: Build Backend & Generate Prisma ──────────────
+FROM node:20-slim AS server-builder
+WORKDIR /app/server
+
+# Install OpenSSL for Prisma CLI engine
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
+COPY server/package*.json ./
+RUN npm ci
+
+COPY server/prisma ./prisma
+RUN npx prisma generate
+
+COPY server/ ./
+RUN npm run build
+
+# ── Stage 3: Production Runner ────────────────────────────
+FROM node:20-slim AS runner
 WORKDIR /app
 
-# --- Server build ---
-COPY server/package*.json ./server/
-RUN cd server && npm ci
+# Install OpenSSL and dumb-init for proper process & signal management
+RUN apt-get update -y && apt-get install -y openssl dumb-init && rm -rf /var/lib/apt/lists/*
 
-COPY server/ ./server/
-RUN cd server && npm run build          # tsc → dist/
+ENV NODE_ENV=production
+ENV PORT=8080
 
-# --- Client build ---
-COPY client/package*.json ./client/
-RUN cd client && npm ci
+# Setup server working directory
+WORKDIR /app/server
 
-COPY client/ ./client/
-RUN cd client && npm run build          # vite build → dist/
+COPY server/package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
-# ── Stage 2: runtime ─────────────────────────────────────────────────────────
-FROM node:20-slim AS runtime
+# Copy generated Prisma artifacts & compiled code
+COPY --from=server-builder /app/server/node_modules/.prisma ./node_modules/.prisma
+COPY --from=server-builder /app/server/node_modules/@prisma ./node_modules/@prisma
+COPY --from=server-builder /app/server/prisma ./prisma
+COPY --from=server-builder /app/server/dist ./dist
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Copy frontend static build assets to /app/client/dist
+COPY --from=client-builder /app/client/dist /app/client/dist
 
-WORKDIR /app
+# Entrypoint script for database migration & runtime startup
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 
-# Server runtime deps only (no devDeps)
-COPY server/package*.json ./server/
-RUN cd server && npm ci --omit=dev
+EXPOSE 8080
 
-# Compiled server output
-COPY --from=builder /app/server/dist ./server/dist
-
-# Prisma schema + migrations (needed by migrate deploy at runtime)
-COPY server/prisma ./server/prisma
-
-# Generate Prisma client for the runtime node version
-RUN cd server && npx prisma generate
-
-# Built client assets — served by Express in production
-COPY --from=builder /app/client/dist ./client/dist
-
-# Entrypoint script
-COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-
-# Cloud Run injects $PORT; default to 3001 to match local dev
-ENV PORT=3001 \
-    NODE_ENV=production \
-    TZ=Asia/Bangkok
-
-EXPOSE 3001
-
-ENTRYPOINT ["docker-entrypoint.sh"]
+ENTRYPOINT ["dumb-init", "--", "/app/docker-entrypoint.sh"]
+CMD ["node", "dist/src/index.js"]
