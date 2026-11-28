@@ -13,7 +13,11 @@ const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
 const JWT_EXPIRES = "24h";
 
 // ── Middleware ────────────────────────────────────────────
-app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5174"], credentials: true }));
+// In production Cloud Run, allow all origins for the public demo URL
+const allowedOrigins = process.env.NODE_ENV === "production"
+  ? true
+  : ["http://localhost:5173", "http://localhost:5174"];
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -391,6 +395,25 @@ app.post(
     }
   }
 );
+
+// ═════════════════════════════════════════════════════════
+// HEALTH / READINESS (required by deploy.sh smoke test)
+// ═════════════════════════════════════════════════════════
+
+// GET /api/health — liveness probe (no DB call)
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok", ts: new Date().toISOString() });
+});
+
+// GET /api/ready — readiness probe (verifies DB connectivity)
+app.get("/api/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ready", db: "connected" });
+  } catch (err) {
+    res.status(503).json({ status: "not ready", db: "unreachable" });
+  }
+});
 
 export { app, prisma };
 

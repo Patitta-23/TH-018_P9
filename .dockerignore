@@ -1,0 +1,31 @@
+# Dependencies (re-installed inside the image)
+**/node_modules
+
+# Build output (rebuilt inside the image)
+server/dist
+client/dist
+
+# Environment files (secrets come from Secret Manager)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Git & IDE
+.git
+.gitignore
+.DS_Store
+.vscode
+.idea
+
+# Logs
+*.log
+npm-debug.log*
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose*.yml
+
+# OS junk
+Thumbs.db
