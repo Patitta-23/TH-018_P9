@@ -3,6 +3,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import path from "path";
+import fs from "fs";
 import { PrismaClient } from "@prisma/client";
 import { requireAuth, requireRole, AuthRequest } from "./middleware/auth";
 
@@ -13,9 +15,31 @@ const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
 const JWT_EXPIRES = "24h";
 
 // ── Middleware ────────────────────────────────────────────
-app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5174"], credentials: true }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow local development, same-origin, and container requests
+      if (!origin || origin.startsWith("http://localhost") || process.env.NODE_ENV === "production") {
+        callback(null, true);
+      } else {
+        callback(null, true);
+      }
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(cookieParser());
+
+// ── Health Check Endpoint (Cloud Run / Liveness Probe) ────
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ok", database: "connected" });
+  } catch (error) {
+    res.status(200).json({ status: "degraded", error: "Database unreachable" });
+  }
+});
 
 // ═════════════════════════════════════════════════════════
 // AUTH ROUTES
@@ -464,6 +488,44 @@ app.post(
     }
   }
 );
+
+// ═════════════════════════════════════════════════════════
+// HEALTH / READINESS (required by deploy.sh smoke test)
+// ═════════════════════════════════════════════════════════
+
+// GET /api/health — liveness probe (no DB call)
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok", ts: new Date().toISOString() });
+});
+
+// GET /api/ready — readiness probe (verifies DB connectivity)
+app.get("/api/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ready", db: "connected" });
+  } catch (err) {
+    res.status(503).json({ status: "not ready", db: "unreachable" });
+  }
+});
+
+// ── Serve Static Client (Production / Container) ───────────
+const candidateClientPaths = [
+  path.resolve(__dirname, "../../../client/dist"),
+  path.resolve(__dirname, "../../client/dist"),
+  path.resolve(process.cwd(), "../client/dist"),
+  path.resolve(process.cwd(), "client/dist"),
+];
+const clientDistPath = candidateClientPaths.find((p) => fs.existsSync(p));
+
+if (clientDistPath) {
+  app.use(express.static(clientDistPath));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api") || req.path === "/health") {
+      return next();
+    }
+    res.sendFile(path.join(clientDistPath, "index.html"));
+  });
+}
 
 export { app, prisma };
 

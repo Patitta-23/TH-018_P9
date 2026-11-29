@@ -1,0 +1,37 @@
+# Git & IDE
+.git
+.github
+.gitignore
+.DS_Store
+.vscode
+.idea
+
+# Dependencies & Build outputs
+node_modules
+**/node_modules
+dist
+server/dist
+client/dist
+coverage
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files (secrets stay in Secret Manager)
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.*
+!**/.env.example
+
+# Docker files & local docs/assets
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose*.yml
+screenshots
+All Files
+docs
+Thumbs.db
