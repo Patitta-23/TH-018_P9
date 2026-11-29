@@ -96,4 +96,10 @@ describe("Issue #1 operator assignment regression", () => {
     expect(screen.getByRole("heading", { name: "Counter B" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Counter A" })).not.toBeInTheDocument();
   });
+
+  it("DEFECT-002: displays waiting in queue count on operator dashboard", async () => {
+    setup({ ...counterA, waitingCount: 3 } as typeof counterA);
+    render(<App />);
+    expect(await screen.findByTestId("waiting-count")).toHaveTextContent("3");
+  });
 });

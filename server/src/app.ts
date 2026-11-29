@@ -126,7 +126,10 @@ app.get(
         res.status(404).json({ error: "No counter assigned", code: "NO_ASSIGNED_COUNTER" });
         return;
       }
-      res.status(200).json({ counter });
+      const waitingCount = await prisma.queueTicket.count({
+        where: { counterId: counter.id, status: "WAITING" },
+      });
+      res.status(200).json({ counter: { ...counter, waitingCount } });
     } catch (error) {
       console.error("Operator counter fetch failed:", error);
       res.status(500).json({ error: "Failed to load your counter", code: "COUNTER_LOAD_FAILED" });
