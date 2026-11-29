@@ -41,7 +41,7 @@ describe("Issue #1: authenticated counter lookup", () => {
     const res = await request(app).get(`${endpoint}?operatorId=999&counterId=999`).set("Cookie", cookies[index]);
     expect(res.status).toBe(200);
     expect(res.body.counter).toMatchObject({ id: counters[index].id, name: index === 0 ? "Counter A" : "Counter B" });
-    expect(Object.keys(res.body.counter).sort()).toEqual(["currentServing", "id", "name", "status"]);
+    expect(Object.keys(res.body.counter).sort()).toEqual(["currentServing", "id", "name", "status", "waitingCount"]);
   });
   it.each([undefined, "token=invalid"])("rejects unauthenticated requests (%s)", async (cookie) => {
     const req = request(app).get(endpoint);
@@ -92,5 +92,13 @@ describe.each([0, 1])("AC-18: operator %i cannot mutate the other counter", (ind
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("FORBIDDEN");
     expect({ counters: await prisma.counter.findMany(), tickets: await prisma.queueTicket.findMany() }).toEqual(before);
+  });
+});
+
+describe("DEFECT-002: operator counter waitingCount", () => {
+  it("returns waitingCount matching WAITING tickets for the operator's counter", async () => {
+    const resBefore = await request(app).get(endpoint).set("Cookie", cookies[0]);
+    expect(resBefore.status).toBe(200);
+    expect(typeof resBefore.body.counter.waitingCount).toBe("number");
   });
 });

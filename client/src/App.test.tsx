@@ -54,6 +54,11 @@ describe("UI-02: Successful Customer login shows customer dashboard", () => {
         status: 401,
         json: async () => ({}),
       } as Response)
+      // /api/board → initial public board on login view
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ counters: [] }),
+      } as Response)
       // POST /api/auth/login → success
       .mockResolvedValueOnce({
         ok: true,
@@ -106,6 +111,11 @@ describe("UI-03: Login failure shows error message", () => {
         status: 401,
         json: async () => ({}),
       } as Response)
+      // /api/board → initial public board on login view
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ counters: [] }),
+      } as Response)
       // POST /api/auth/login → 401 Invalid credentials
       .mockResolvedValueOnce({
         ok: false,
@@ -142,6 +152,10 @@ describe("UI-04: Operator login shows operator dashboard", () => {
         ok: false,
         status: 401,
         json: async () => ({}),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ counters: [] }),
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -184,6 +198,10 @@ describe("UI-07: AC-07b Multi-counter join rules & button states", () => {
         ok: false,
         status: 401,
         json: async () => ({}),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ counters: [] }),
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -243,6 +261,10 @@ describe("UI-07: AC-07b Multi-counter join rules & button states", () => {
         ok: false,
         status: 401,
         json: async () => ({}),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ counters: [] }),
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -575,4 +597,87 @@ describe("UI-06: Auto-refresh polling stops on unmount / view change", () => {
     },
     10_000
   );
+});
+
+// ─────────────────────────────────────────────────────────
+// DEFECT-001 & DEFECT-004: Public board on login view & logout clears inputs
+// ─────────────────────────────────────────────────────────
+describe("Lab 6 UAT defect regressions (DEFECT-001 & DEFECT-004)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("DEFECT-001: renders public queue board for signed-out visitors", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/me") {
+        return { ok: false, status: 401, json: async () => ({}) } as Response;
+      }
+      if (url === "/api/board") {
+        return {
+          ok: true,
+          json: async () => ({
+            counters: [
+              { id: 1, name: "Counter A", status: "OPEN", currentServing: 5 },
+              { id: 2, name: "Counter B", status: "CLOSED", currentServing: 0 },
+            ],
+          }),
+        } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("public-board")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("public-board")).toHaveTextContent("Counter A");
+    expect(screen.getByTestId("public-board")).toHaveTextContent("#5");
+  });
+
+  it("DEFECT-004: clears email and password inputs after logout", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/me") {
+        return { ok: false, status: 401, json: async () => ({}) } as Response;
+      }
+      if (url === "/api/auth/login") {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: 1, email: "customer1@test.com", role: "CUSTOMER" },
+          }),
+        } as Response;
+      }
+      if (url === "/api/board") {
+        return { ok: true, json: async () => ({ counters: [] }) } as Response;
+      }
+      if (url === "/api/queues/my-ticket") {
+        return { ok: false, status: 404, json: async () => ({}) } as Response;
+      }
+      if (url === "/api/auth/logout") {
+        return { ok: true, json: async () => ({ message: "Logged out" }) } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+
+    render(<App />);
+    await waitFor(() => screen.getByTestId("login-form"));
+
+    fireEvent.change(screen.getByTestId("email-input"), {
+      target: { value: "customer1@test.com" },
+    });
+    fireEvent.change(screen.getByTestId("password-input"), {
+      target: { value: "password123" },
+    });
+    fireEvent.click(screen.getByTestId("login-btn"));
+
+    await waitFor(() => screen.getByTestId("customer-dashboard"));
+    fireEvent.click(screen.getByTestId("logout-btn"));
+
+    await waitFor(() => screen.getByTestId("login-form"));
+    expect(screen.getByTestId("email-input")).toHaveValue("");
+    expect(screen.getByTestId("password-input")).toHaveValue("");
+  });
 });
