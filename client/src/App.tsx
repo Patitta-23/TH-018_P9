@@ -14,6 +14,7 @@ interface Counter {
   name: string;
   status: "OPEN" | "CLOSED";
   currentServing: number;
+  waitingCount?: number;
 }
 
 interface Ticket {
@@ -107,7 +108,9 @@ function App() {
 
   // ── Initial data load on view change ─────────────────
   useEffect(() => {
-    if (view === "customer") {
+    if (view === "login") {
+      void loadBoard();
+    } else if (view === "customer") {
       void loadBoard();
       void loadMyTicket();
     }
@@ -134,16 +137,16 @@ function App() {
         await Promise.all([loadBoard(), loadMyTicket()]);
       } catch {
         // Ignore transient network errors — UI retains last known state.
-        // No loading spinner or error toast here to avoid UI flicker every 3s.
+        // No loading spinner or error toast here to avoid UI flicker every 2s.
       }
       if (!cancelled) {
-        timer = setTimeout(tick, 3000);
+        timer = setTimeout(tick, 2000);
       }
     };
 
-    // First tick fires 3 s after entering the view (initial data already
+    // First tick fires 2 s after entering the view (initial data already
     // loaded by the effect above).
-    timer = setTimeout(tick, 3000);
+    timer = setTimeout(tick, 2000);
 
     return () => {
       cancelled = true;
@@ -232,6 +235,8 @@ function App() {
     setUser(null);
     setMyTickets([]);
     setMyCounter(null);
+    setEmail("");
+    setPassword("");
     setView("login");
   };
 
@@ -385,15 +390,65 @@ function App() {
   );
 
   // ─────────────────────────────────────────────────────
-  // RENDER: Login view
+  // RENDER: Login view (with Public Queue Board)
   // ─────────────────────────────────────────────────────
   if (view === "login") {
     return (
       <>
         <NavBar />
         <div className="container">
-          <div className="row justify-content-center">
-            <div className="col-md-4">
+          <div className="row g-4 align-items-start">
+            {/* Public Queue Board (DEFECT-001) */}
+            <div className="col-md-7">
+              <div className="card shadow-sm" data-testid="public-board">
+                <div className="card-header bg-primary text-white">
+                  Public Queue Board
+                  <button
+                    type="button"
+                    className="btn btn-outline-light btn-sm float-end"
+                    onClick={loadBoard}
+                    data-testid="public-refresh-board-btn"
+                  >
+                    ↻ Refresh
+                  </button>
+                </div>
+                <div className="card-body">
+                  {counters.length === 0 ? (
+                    <p className="text-muted mb-0">No counters available.</p>
+                  ) : (
+                    <table className="table table-hover mb-0">
+                      <thead>
+                        <tr>
+                          <th>Counter</th>
+                          <th>Status</th>
+                          <th>Serving #</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {counters.map((c) => (
+                          <tr key={c.id}>
+                            <td>{c.name}</td>
+                            <td>
+                              <span
+                                className={`badge ${
+                                  c.status === "OPEN" ? "bg-success" : "bg-secondary"
+                                }`}
+                              >
+                                {c.status}
+                              </span>
+                            </td>
+                            <td>#{c.currentServing}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Sign In Card */}
+            <div className="col-md-5">
               <div className="card shadow-sm">
                 <div className="card-body">
                   <h5 className="card-title mb-4 text-center">Sign In</h5>
@@ -640,6 +695,10 @@ function App() {
                         <tr>
                           <th>Now serving</th>
                           <td>#{myCounter.currentServing}</td>
+                        </tr>
+                        <tr>
+                          <th>Waiting in queue</th>
+                          <td data-testid="waiting-count">{myCounter.waitingCount ?? 0}</td>
                         </tr>
                       </tbody>
                     </table>
