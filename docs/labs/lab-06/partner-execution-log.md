@@ -15,11 +15,11 @@
 
 | Case ID | Category | Tested Date & Time | Tester Name | Inputs Used | Actual Result | Verdict | Evidence |
 |---|---|---|---|---|---|:---:|---|
-| **UAT-01** | Normal Domain Journey | 2026-11-29 01:06 | Patitta Daensikaew | alice / `qi-yayRimKQEP9w9...` | Cash ฿33,800 / Income ฿30,000 / Expense ฿1,200 / Net ฿28,800 ✓ | ✅ PASS | `evidence/uat-01-overview-pass.png` |
-| **UAT-02** | Business Rule / Boundary | 2026-11-29 01:07 | Nannaphat Kaenphanao | alice / `qi-yayRimKQEP9w9...` | 3 rejection messages shown correctly (over-balance, zero-credit, negative) | ✅ PASS | `evidence/uat-02-rule-over-balance.png`, `evidence/uat-02-rule-zero-credit.png` |
-| **UAT-03** | Forbidden Role / Ownership | 2026-11-29 01:14 | Patitta Daensikaew | alice + admin / both passwords | Alice → "Not found." on admin URL; Admin → "Not allowed." on user URL | ✅ PASS | `evidence/uat-03-alice-not-found.png`, `evidence/uat-03-admin-not-allowed.png` |
+| **UAT-01** | Normal Domain Journey | 2026-11-29 01:06, 19:12 | Patitta Daensikaew | alice / `qi-yayRimKQEP9w9...` | Cash ฿33,800 / Income ฿30,000 / Expense ฿1,200 / Net ฿28,800 ✓; DEF-01 re-test PASS (Bank ฿35,000.00 shown in select without reload) | ✅ PASS | `evidence/uat-01-overview-pass.png` |
+| **UAT-02** | Business Rule / Boundary | 2026-11-29 01:07, 19:22 | Nannaphat Kaenphanao | alice / `qi-yayRimKQEP9w9...` | 3 rejection messages shown correctly; step 4 verified Overview ฿33,800.00 & 3 history rows unchanged | ✅ PASS | `evidence/uat-02-rule-over-balance.png`, `evidence/uat-02-rule-zero-credit.png` |
+| **UAT-03** | Forbidden Role / Ownership | 2026-11-29 01:14, 19:15 | Patitta Daensikaew | bob, alice, admin | Steps 1–3: Bob records ฿100, Alice opening URL gets "Not found." & History/Accounts unaffected; Steps 4–8: Alice → "Not found." on admin URL; Admin → "Not allowed." on user URL | ✅ PASS | `evidence/uat-03-alice-not-found.png`, `evidence/uat-03-admin-not-allowed.png` |
 | **UAT-04** | State History / Persistence | 2026-11-29 01:14 | Nannaphat Kaenphanao | alice / `qi-yayRimKQEP9w9...` | Data (Cash ฿33,800 / Net ฿28,800) persisted after hard refresh and re-login | ✅ PASS | `evidence/uat-04-persistence-pass.png` |
-| **UAT-05** | Administrator User Access (Role) | 2026-11-29 01:15 | Patitta Daensikaew | admin / `vLuLfl6f0UEolwBb...` | Bob's status set to DISABLED; bob kicked to login with "Invalid username or password"; admin has no Disable button for self | ✅ PASS | `evidence/uat-05-bob-disabled-admin-view.png`, `evidence/uat-05-bob-kicked-out.png`, `evidence/uat-05-bob-login-rejected.png`, `evidence/uat-05-admin-no-self-disable.png` |
+| **UAT-05** | Administrator User Access (Role) | 2026-11-29 01:15, 19:26 | Patitta Daensikaew | admin, bob | Steps 1–5: Bob DISABLED, kicked to login; step 6: admin enables Bob, Bob logs in with Cash = B + ฿100 intact; admin cannot self-disable | ✅ PASS | `evidence/uat-05-bob-disabled-admin-view.png`, `evidence/uat-05-bob-kicked-out.png`, `evidence/uat-05-bob-login-rejected.png`, `evidence/uat-05-admin-no-self-disable.png` |
 
 **Overall Result: 5/5 PASS — No defects found.**
 
@@ -98,22 +98,46 @@
 2. In a parallel browser window, `bob` was already logged in → page refreshed → redirected to login with "Please log in." ✓
 3. Tried to log in as `bob` with correct password → "Invalid username or password." ✓
 4. Verified admin's own row on Users page → **no Disable button** for `admin` ✓
+5. Tested wrong password login on disabled bob → "Invalid username or password." ✓
+6. **Step 6 (Re-enable & balance check):** In admin window, clicked **Enable** on `bob` → status returned to `ACTIVE`. Logged in as `bob` on window A → Bob logged in successfully. Overview verified Cash total = **B + ฿100.00** (initial balance B + ฿100 from UAT-03 step 1) intact ✓
 
-**Observation:** Account disable feature works in real-time (session invalidated immediately). Admin cannot disable themselves — self-protection rule enforced.  
+**Observation:** Account disable and re-enable lifecycle works in real-time. Session invalidated immediately on disable; re-enabling allows login with financial state perfectly preserved. Admin cannot disable self.  
 **Evidence:** `evidence/uat-05-bob-disabled-admin-view.png`, `evidence/uat-05-bob-kicked-out.png`, `evidence/uat-05-bob-login-rejected.png`, `evidence/uat-05-admin-no-self-disable.png`
 
 ---
 
 ## 3. Outgoing Defect Reports Sent to Partner (Part C)
 
-**No defects were found during UAT execution.**  
 All 5 test cases (UAT-01 through UAT-05) passed on the first run against version `v0.3.0-rc1` (commit `a56ebe5`).
 
 **Acceptance Decision:** ✅ **ACCEPTED** — The partner application (Money Logger, TH-059) meets all UAT acceptance criteria for Sprint 1.
 
 | Defect # | Title | Severity | Status |
 |---|---|---|---|
-| — | *No defects* | — | — |
+| — | *No defects found in production release `v0.3.0-rc1`* | — | — |
+
+---
+
+## 3.1 Controlled Exercise Defect (Lab 6 §3.5)
+
+> Per Lab 6 §3.5, we additionally tested the partner's **controlled-exercise build** at:
+> `https://uat2---s87ce2df5-4d7hbszvwq-as.a.run.app/` (version `98efb05`)
+
+**Test:** UAT-01 Step 3 — Receive Money → Bank, today, total ฿100.00, Salary ฿100.00 → Save → verify Bank balance updates immediately without page reload.
+
+**Result:** Bank account balance did **not** update after Save. Manual page reload required to see new balance. (**FAIL**)
+
+**GitHub Issue Filed:**
+> 🔗 [#92 — [UAT] UAT-01 Step 3: Bank balance not updated immediately after Save (no reload)](https://github.com/Sxr1n/cpe334-money-logger/issues/92)
+> Filed by: Patitta Daensikaew (@Patitta-23) · 2026-11-29 19:47 ICT
+
+| Field | Value |
+|---|---|
+| Issue # | #92 |
+| Version | `98efb05` |
+| Test URL | https://uat2---s87ce2df5-4d7hbszvwq-as.a.run.app/ |
+| Severity | Major |
+| Status | Open |
 
 ---
 
