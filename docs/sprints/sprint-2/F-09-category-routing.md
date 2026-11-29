@@ -35,9 +35,9 @@ Request Option B (Sprint 2): { "category": string }  (routes to OPEN counter in 
 Response 201:
   { "ticket": { "id": number, "queueNumber": number, "status": "WAITING", "counterId": number, "counterName": string, "category": string } }
 
-Response 400: { "error": "counterId or category is required", "code": "INVALID_INPUT" }
+Response 400: { "error": "counter_id or category is required", "code": "MISSING_FIELDS" }
 Response 404: { "error": "No open counter available for category", "code": "NO_OPEN_COUNTER_FOR_CATEGORY" }
-Response 409: { "error": "Already have an active ticket for this counter", "code": "DUPLICATE_TICKET" }  ← BR-01
+Response 400: { "error": "You already have an active ticket for this queue", "code": "DUPLICATE_TICKET" }  ← BR-01 (400 consistent with Sprint 1)
 ```
 
 ---
@@ -56,4 +56,12 @@ Response 409: { "error": "Already have an active ticket for this counter", "code
 | **AC-23** | **TEST-23** | `GET /api/board?category=BILLING` | `200`; returns only counters with `category === "BILLING"` |
 | **AC-24** | **TEST-24** | Customer joins by `{ category: "GENERAL" }` when multiple OPEN counters exist | `201`; routes to the OPEN counter in `"GENERAL"` with the fewest `WAITING` tickets |
 | **AC-25** | **TEST-25** | Customer joins by `{ category: "BILLING" }` when all `"BILLING"` counters are `CLOSED` | `404` `NO_OPEN_COUNTER_FOR_CATEGORY` (BR-02 enforced for routing) |
-| **AC-26** | **TEST-26** | Customer joins by `{ category }` when already holding an active ticket on the routed counter | `409` `DUPLICATE_TICKET` (BR-01 enforced) |
+| **AC-26** | **TEST-26** | Customer joins by `{ category }` when already holding an active ticket on the routed counter | `400` `DUPLICATE_TICKET` (BR-01 enforced) |
+
+## API clarification (verified continuation)
+
+For compatibility, `/api/board` without a category query retains the Sprint 1
+response fields; `?category=ALL` includes category fields without filtering.
+Categories are persisted on Counter; tickets reference their counter. Category
+editing is not exposed in this release. Routing ties use the lowest counter ID.
+API/database STS cases are integration tests, not pure unit tests.

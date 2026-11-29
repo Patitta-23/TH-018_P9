@@ -13,7 +13,7 @@ describe("Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Ana
       if (url === "/api/auth/me") {
         return {
           ok: true,
-          json: async () => ({ user: { id: 3, email: "operator1@test.com", role: "OPERATOR" } }),
+          json: async () => ({ id: 3, email: "operator1@test.com", role: "OPERATOR" }),
         } as Response;
       }
       if (url === "/api/counters/my-counter") {
@@ -59,7 +59,7 @@ describe("Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Ana
       if (url === "/api/auth/me") {
         return {
           ok: true,
-          json: async () => ({ user: { id: 1, email: "customer1@test.com", role: "CUSTOMER" } }),
+          json: async () => ({ id: 1, email: "customer1@test.com", role: "CUSTOMER" }),
         } as Response;
       }
       if (url.startsWith("/api/board")) {

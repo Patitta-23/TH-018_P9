@@ -36,6 +36,7 @@ enum Role {
 model Counter {
   id             Int           @id @default(autoincrement())
   name           String
+  category       String        @default("GENERAL")
   status         CounterStatus @default(CLOSED)
   currentServing Int           @default(0)
   serviceDate    DateTime      @default(now())
@@ -78,5 +79,6 @@ enum TicketStatus {
   IN_SERVICE
   SERVED
   CANCELLED
+  SKIPPED
 }
 

@@ -39,7 +39,7 @@
 
 | Feature ID | Feature | Dependencies |
 |------------|---------|--------------|
-| F-08 | Skip / No-show | Operator can skip a WAITING ticket (mark SKIPPED) | Sprint 1 |
+| F-08 | Skip / No-show | Operator can skip the called IN_SERVICE ticket (mark SKIPPED; scope decision 2026-11-29) | Sprint 1 |
 | F-09 | Queue category routing | Customer selects service category when joining | Sprint 1 |
 | BR-05 | Daily queue number reset | Scheduled job resets `currentServing` and `queueNumber` per counter daily | Sprint 1 |
 
@@ -59,4 +59,3 @@
 | Infra | GCP Cloud Run deployment | Docker image deployed to Cloud Run + Cloud SQL | Sprint 3 |
 
 **Dependencies:** Sprint 2 release; Docker + GCP account configured.
-

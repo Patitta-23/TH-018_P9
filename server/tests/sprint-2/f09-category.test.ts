@@ -65,7 +65,7 @@ describe("F-09: Queue Category Routing", () => {
     await prisma.$executeRawUnsafe(`UPDATE "Counter" SET category = 'BILLING' WHERE id = ${counter2Id}`);
     await request(app).post("/api/queues/join").set("Cookie", customer1Cookie).send({ category: "BILLING" });
     const dupRes = await request(app).post("/api/queues/join").set("Cookie", customer1Cookie).send({ category: "BILLING" });
-    expect(dupRes.status).toBe(409);
+    expect(dupRes.status).toBe(400);
     expect(dupRes.body.code).toBe("DUPLICATE_TICKET");
   });
 });

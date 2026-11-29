@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import request from "supertest";
 import { app, prisma } from "../../src/app";
 
+import { resetDailyQueues } from "../../src/services/daily-reset";
+
 let operator1Cookie: string;
 let operator2Cookie: string;
 let customerCookie: string;
@@ -56,6 +58,39 @@ describe("BR-05: Daily Queue Number Reset", () => {
     expect(res.status).toBe(200);
     expect(res.body.counter.currentServing).toBe(0);
     expect(res.body.archivedTicketsCount).toBe(1);
+  });
+
+  it("REG-S2-03: scheduled reset preserves history and is a no-op on repeated same-day runs", async () => {
+    const join = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(join.status).toBe(201);
+    const yesterday = new Date(Date.now() - 86_400_000);
+    await prisma.queueTicket.update({ where: { id: join.body.ticket.id }, data: { createdAt: yesterday } });
+    await prisma.counter.update({ where: { id: counter1Id }, data: { serviceDate: yesterday, currentServing: 7 } });
+    expect(await resetDailyQueues(prisma)).toBe(1);
+    expect((await prisma.queueTicket.findUniqueOrThrow({ where: { id: join.body.ticket.id } })).status).toBe("CANCELLED");
+    const next = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(next.status).toBe(201);
+    expect(next.body.ticket.queueNumber).toBe(1);
+    expect(await resetDailyQueues(prisma)).toBe(0);
+    expect((await prisma.queueTicket.findUniqueOrThrow({ where: { id: next.body.ticket.id } })).status).toBe("WAITING");
+  });
+
+  it("REG-S2-01: cancelling a ticket does not reuse its number on the same service day", async () => {
+    const first = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(first.status).toBe(201);
+    const cancelled = await request(app).delete("/api/queues/my-ticket").set("Cookie", customerCookie).query({ ticket_id: first.body.ticket.id });
+    expect(cancelled.status).toBe(200);
+    const second = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(second.status).toBe(201);
+    expect(second.body.ticket.queueNumber).toBe(first.body.ticket.queueNumber + 1);
+  });
+
+  it("REG-S2-02: concurrent joins by one customer create only one active ticket", async () => {
+    const results = await Promise.all(Array.from({ length: 3 }, () =>
+      request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id })
+    ));
+    expect(results.map(r => r.status).sort()).toEqual([201, 400, 400]);
+    expect(await prisma.queueTicket.count({ where: { counterId: counter1Id, status: "WAITING" } })).toBe(1);
   });
 
   it("TEST-29 (AC-29): Enforces BR-04 & role guard on /reset-daily (403 FORBIDDEN)", async () => {

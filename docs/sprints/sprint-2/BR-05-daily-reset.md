@@ -56,3 +56,31 @@ Response 404: { "error": "Counter not found", "code": "COUNTER_NOT_FOUND" }
 | **AC-27** | **TEST-27** | Counter has `serviceDate` = yesterday and `currentServing = 5`; customer joins today | Automatic daily reset sets `currentServing = 0`, updates `serviceDate` to today, and issues `queueNumber = 1` |
 | **AC-28** | **TEST-28** | Operator triggers `POST /api/counters/:id/reset-daily` on their own counter with leftover `WAITING` tickets | `200`; `currentServing = 0`; leftover active tickets marked `CANCELLED`; `archivedTicketsCount` returned |
 | **AC-29** | **TEST-29** | Operator triggers `/reset-daily` on another operator's counter (BR-04) or Customer calls it | `403` `FORBIDDEN` |
+
+
+## Continuation decision — 29 November 2026
+
+The user explicitly retained UTC service days and same-day manual cancellation.
+Scheduled runs use `resetDailyQueues` via `npm run reset:daily` after build.
+Scheduled and lazy rollover only act on an earlier UTC service day; repeated runs
+on the same day preserve new active tickets. A manual operator reset deliberately
+cancels current active tickets and sets serving to zero even on the same day.
+It does **not** reuse previously issued numbers within that UTC day. At the next
+UTC day the first new ticket is 1. Historical rows remain available.
+Counter row locks serialize join allocation, scheduled rollover and manual reset.
+
+| Additional test | Level | Inputs / preconditions | Expected result |
+|---|---|---|---|
+| REG-S2-01 | API/database | Join, cancel, rejoin on same UTC day | Next number increases; cancelled number not reused |
+| REG-S2-02 | API/database | Three concurrent joins, same customer/counter | One 201; two 400; one active ticket |
+| REG-S2-03 | API/database | Yesterday's counter and ticket, scheduled reset, new join, repeat reset | Old ticket CANCELLED and retained; new number 1; new ticket preserved on repeat |
+
+### Scheduler deployment (pending)
+
+Run the built container as a Cloud Run Job with command `node` and argument
+`dist/src/daily-reset-job.js` from its server working directory. Use the existing
+private database connection and service-account configuration. Trigger that Job
+with an authenticated Cloud Scheduler schedule `0 0 * * *`, timezone `Etc/UTC`.
+Do not expose a public unauthenticated reset endpoint. Configure retries explicitly;
+no automatic retry configuration is assumed here. Scheduler/Job creation and
+execution evidence are still pending and must be verified before marking BR-05 deployed.

@@ -42,6 +42,13 @@ describe("F-08: POST /api/counters/:id/skip — Skip / No-Show Handling", () => 
     const skipRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", operator1Cookie);
     expect(skipRes.status).toBe(200);
     expect(skipRes.body.ticket.status).toBe("SKIPPED");
+    const persisted = await prisma.queueTicket.findUniqueOrThrow({ where: { id: skipRes.body.ticket.id } });
+    expect(persisted.status).toBe("SKIPPED");
+    const rejoin = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(rejoin.status).toBe(201);
+    const next = await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
+    expect(next.status).toBe(200);
+    expect(next.body.ticket.id).toBe(rejoin.body.ticket.id);
   });
 
   it("TEST-20 (AC-20): Returns 404 NO_IN_SERVICE when no ticket is IN_SERVICE", async () => {
