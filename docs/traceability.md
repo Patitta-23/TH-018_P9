@@ -1,48 +1,42 @@
-# Part B — Requirements-to-Feature Traceability
+# Part B — Requirements-to-Feature & Test Traceability Matrix
 
-> **Points:** 10 (combined with features.md) | **Artifact:** `docs/traceability.md`
-
----
-
-## Traceability Table
-
-| Requirement | Feature / Responsibility | Sprint & Verification |
-|-------------|-------------------------|----------------------|
-| FR-01 | F-01 Join Queue | Sprint 1; AC-06, AC-07 / TEST-06, TEST-07 |
-| FR-02 | F-02 View Queue Status | Sprint 1; AC-09 / TEST-09 |
-| FR-03 | F-03 Cancel Queue Ticket | Sprint 1; AC-12 / TEST-12 |
-| FR-04 | F-05 Call Next Customer | Sprint 1; AC-15 / TEST-15 |
-| FR-05 | F-05 Mark Served | Sprint 1; AC-17 / TEST-17 |
-| FR-06 | F-06 Open/Close Counter | Sprint 1; AC-14 / TEST-14 |
-| FR-07 | F-07 Public Queue Board | Sprint 1; AC-11 / TEST-11 |
-| BR-01 | F-01 Duplicate ticket prevention | Sprint 1; AC-07 / TEST-07 |
-| BR-02 | F-01 Closed counter rejection | Sprint 1; AC-08 / TEST-08 |
-| BR-03 | F-05 Call-next guard | Sprint 1; AC-16 / TEST-16 |
-| BR-04 | F-05, F-06 Operator ownership | Sprint 1; AC-18 / TEST-18 |
-| BR-05 | System responsibility — daily reset | **Sprint 2** (deferred); scheduled job |
-| NFR-01 | F-02 Queue status freshness | Sprint 1; manual timing test |
-| NFR-02 | System responsibility — auth guard | Sprint 1; AC-04 / TEST-04 |
-| NFR-03 | System responsibility — role guard | Sprint 1; AC-05 / TEST-05 |
+> **Points:** 10 (combined with features.md) | **Artifact:** `docs/traceability.md`  
+> **Revision:** v2.0 (Updated for Deliverable 2 — Sprint 2 completion & Sprint 3 progress)
 
 ---
 
-## Coverage Gaps & Approved Changes
+## Full Traceability Matrix
 
-| Requirement | Reason Not Covered in Sprint 1 | Planned Sprint |
-|-------------|-------------------------------|----------------|
-| BR-05 (Daily queue reset) | Requires scheduled job / cron; deferred by design | Sprint 2 |
-| Notifications (email/SMS) | Out of scope per SRS exclusions | Not planned |
-| Self-registration | Out of scope per SRS exclusions | Not planned |
+| Req ID | Feature / Responsibility | Sprint | AC / Target | Planned Test | Actual File / Test or Measurement | Result & Version |
+|---|---|---|---|---|---|---|
+| **FR-01** | F-01 Join Queue | Sprint 1 | AC-06 | API integration | `server/tests/sprint-1/queues.test.ts` (`TEST-06`) | ✅ PASS (`958e3af`..curr) |
+| **FR-02** | F-02 View Queue Status | Sprint 1 | AC-09, AC-10 | API + UI | `server/tests/sprint-1/queues.test.ts` (`TEST-09`, `TEST-10`) | ✅ PASS (`958e3af`..curr) |
+| **FR-03** | F-03 Cancel Queue Ticket | Sprint 1 | AC-12, AC-13 | API integration | `server/tests/sprint-1/queues.test.ts` (`TEST-12`, `TEST-13`) | ✅ PASS (`958e3af`..curr) |
+| **FR-04** | F-05 Call Next Customer (`calledAt`) | Sprint 1 / S3 | AC-15, AC-34 | API integration | `server/tests/sprint-1/counters.test.ts` (`TEST-15`), `server/tests/sprint-3/f10-analytics.test.ts` (`TEST-34`) | ✅ PASS (`dc2f10b`) |
+| **FR-05** | F-05 Mark Served + `waitingCount` | Sprint 1 / L6 | AC-17, DEFECT-002 | API + UI | `server/tests/sprint-1/counters.test.ts` (`TEST-17`), `server/tests/sprint-1/my-counter.test.ts`, `client/src/operator-counter.test.tsx` | ✅ PASS (`fd43971`..curr) |
+| **FR-06** | F-06 Open/Close Counter | Sprint 1 | AC-14 | API + UI | `server/tests/sprint-1/counters.test.ts` (`TEST-14`) | ✅ PASS (`958e3af`..curr) |
+| **FR-07** | F-07 Public Queue Board | Sprint 1 / L6 | AC-11, DEFECT-001 | API + UI | `server/tests/sprint-1/queues.test.ts` (`TEST-11`), `client/src/App.test.tsx` (`DEFECT-001`) | ✅ PASS (`fd43971`..curr) |
+| **FR-08** | F-08 Skip / No-show (`SKIPPED`) | Sprint 2 | AC-19..AC-22 | API + UI | `server/tests/sprint-2/f08-skip.test.ts` (`TEST-19`..`22`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`4ae5445`..curr) |
+| **FR-09** | F-09 Queue Category Routing | Sprint 2 | AC-23..AC-26 | API + UI | `server/tests/sprint-2/f09-category.test.ts` (`TEST-23`..`26`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`4ae5445`..curr) |
+| **FR-10** | F-10 Operator Analytics Dashboard | Sprint 3 | AC-30..AC-34 | API + UI | `server/tests/sprint-3/f10-analytics.test.ts` (`TEST-30`..`34`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`dc2f10b`) |
+| **BR-01** | F-01 Duplicate ticket prevention | Sprint 1 | AC-07, AC-07b | API + UI | `server/tests/sprint-1/queues.test.ts` (`TEST-07`, `TEST-07b`), `client/src/App.test.tsx` (`UI-07`) | ✅ PASS (`958e3af`..curr) |
+| **BR-02** | F-01 Closed counter rejection | Sprint 1 | AC-08 | API integration | `server/tests/sprint-1/queues.test.ts` (`TEST-08`) | ✅ PASS (`958e3af`..curr) |
+| **BR-03** | F-05 Call-next guard (`IN_SERVICE`) | Sprint 1 | AC-16 | API integration | `server/tests/sprint-1/counters.test.ts` (`TEST-16`) | ✅ PASS (`958e3af`..curr) |
+| **BR-04** | F-05, F-06, F-08, F-10, BR-05 Ownership | Sprint 1–3 | AC-18, AC-21, AC-29, AC-32 | API + UI | `server/tests/sprint-1/my-counter.test.ts`, `f08-skip.test.ts` (`TEST-21`), `br05-reset.test.ts` (`TEST-29`), `f10-analytics.test.ts` (`TEST-32`), `client/src/operator-counter.test.tsx` | ✅ PASS (`4ae5445`..curr) |
+| **BR-05** | Daily Queue Number Reset & Rollover | Sprint 2 | AC-27..AC-29, REG-S2-01, REG-S2-03 | API + DB + Job | `server/tests/sprint-2/br05-reset.test.ts` (`TEST-27`..`29`, `REG-S2-01`, `REG-S2-03`) | ✅ Code/tests PASS (`2329b50`); GCP scheduler execution pending |
+| **NFR-01** | Queue status freshness (≤ 3s) | Sprint 1 / L6 | ≤ 3s (`2000ms` poll) | UI + UAT timing | `client/src/App.tsx` (`2000ms` tick) + TH-059 Lab 6 UAT re-test (**2.4s** measured) | ✅ PASS (`fd43971`) |
+| **NFR-02** | Unauthenticated request rejection (`401`) | Sprint 1–3 | HTTP `401` | API + UI | `server/tests/sprint-1/auth.test.ts` (`TEST-04`), `my-counter.test.ts`, `f10-analytics.test.ts` (`TEST-33`), `client/src/App.test.tsx` (`DEFECT-004`) | ✅ PASS (`fd43971`..curr) |
+| **NFR-03** | Role-based access enforcement (`403`) | Sprint 1–3 | HTTP `403` | API integration | `server/tests/sprint-1/auth.test.ts` (`TEST-05`), `f08-skip.test.ts` (`TEST-21`), `br05-reset.test.ts` (`TEST-29`), `f10-analytics.test.ts` (`TEST-33`) | ✅ PASS (`4ae5445`..curr) |
+| **NFR-04** | Queue allocation concurrency safety | Sprint 2 | Serialized via `FOR UPDATE` | Concurrent API/DB | `server/tests/sprint-2/br05-reset.test.ts` (`REG-S2-02` same customer, `REG-S2-04` multi-customer) | ✅ PASS (`2329b50`) |
 
 ---
 
-## Uncovered / Later-Sprint Requirements
+## Coverage Gaps, Approved Changes & Remaining Verification
 
-Requirements in Sprint 2 or later **need a feature/responsibility and sprint allocation now**, but do not yet need fully elaborated feature AC and executable tests.
-
-| Requirement | Planned Feature | Sprint |
-|-------------|----------------|--------|
-| BR-05 | Scheduled daily reset job | Sprint 2 |
-| F-08 Skip/No-show | Operator can skip a customer in queue | Sprint 2 |
-| F-09 Queue category routing | Customer selects a service category when joining | Sprint 2 |
-
+| Item | Current Status | Remaining Planned Verification / Action | Target |
+|---|---|---|---|
+| **F-08 Scope Revision** | Approved by product team (2026-11-29): skips `IN_SERVICE` rather than `WAITING` | Confirm acceptance in teammate PR review & Deliverable 2 | Deliverable 2 |
+| **BR-05 Cloud Scheduler Execution** | Code, unit/DB tests (`7/7`), and `deploy/setup-daily-reset-scheduler.sh` implemented (`2329b50`) | Run `deploy/setup-daily-reset-scheduler.sh` on GCP Cloud Shell after `main` deploy and capture execution log | By 13 Dec 2026 |
+| **DEFECT-002 Minor Limitation** | `waitingCount` displays on load/reload; does not auto-decrement in-place after Call Next | Optional UI state decrement after Call Next/Serve without breaking `operator-counter.test.tsx` | By 13 Dec 2026 |
+| **Sprint 2/3 PR Integration & Live Smoke** | Implemented and tested locally across feature branches (`dc2f10b`, `2329b50`) | Merge PRs (`#33`, `#32`, `#31`) → `feat/sprint2-continuation` → `sprint1-staging` → `main` → verify live Cloud Run deployment | Deliverable 2 |
+| **Excluded Features** | Admin role, self-registration, SMS/email, multi-branch, mobile native | Explicitly out of scope per `docs/srs.md` §A.3 | Not planned |
