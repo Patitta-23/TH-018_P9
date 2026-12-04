@@ -1,7 +1,9 @@
 # Part E — Feature Engineering Contract: F-10 Operator Analytics Dashboard
 
 > **Sprint 3** | Linked: F-10, BR-04 | File: `docs/sprints/sprint-3/F-10-analytics.md`
-> Version history: v1.0 — initial contract (before implementation)
+> Version history:
+> - v1.0 — initial contract (before implementation)
+> - v1.1 — refined `avgWaitMinutes` to measure `(calledAt - createdAt)` using `QueueTicket.calledAt` (recorded when Operator calls `IN_SERVICE`), excluding service time (`updatedAt - calledAt`). Fallbacks to `updatedAt` only for legacy rows where `calledAt` is null.
 
 ---
 
@@ -22,7 +24,7 @@ Provides Operators with real-time queue performance analytics for their assigned
     - `skippedCount`: count of `SKIPPED` tickets
     - `cancelledCount`: count of `CANCELLED` tickets
     - `waitingCount`: count of `WAITING` tickets
-    - `avgWaitMinutes`: average `(updatedAt - createdAt)` in minutes across `SERVED` tickets (`0` when `servedCount === 0`, rounded to 1 decimal place).
+    - `avgWaitMinutes`: average `(calledAt - createdAt)` in minutes across `SERVED` tickets (`0` when `servedCount === 0`, rounded to 1 decimal place), isolating true queue wait time from service duration.
 
 ---
 
@@ -62,3 +64,4 @@ Response 404: { "error": "Counter not found", "code": "COUNTER_NOT_FOUND" }
 | **AC-31** | **TEST-31** | Operator requests analytics after serving and skipping tickets | `200`; accurate `servedCount`, `skippedCount`, `waitingCount`, and `avgWaitMinutes >= 0` |
 | **AC-32** | **TEST-32** | Operator requests analytics for another operator's counter (BR-04) | `403` `FORBIDDEN` |
 | **AC-33** | **TEST-33** | Unauthenticated user or Customer requests analytics | `401` / `403` |
+| **AC-34** | **TEST-34** | Ticket waits 2 min (`createdAt` → `calledAt`) and is served 8 min (`calledAt` → `updatedAt`) | `calledAt` persisted on call-next; `avgWaitMinutes` = `2` (excludes service duration) |
