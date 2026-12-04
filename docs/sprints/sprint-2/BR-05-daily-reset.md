@@ -74,13 +74,11 @@ Counter row locks serialize join allocation, scheduled rollover and manual reset
 | REG-S2-01 | API/database | Join, cancel, rejoin on same UTC day | Next number increases; cancelled number not reused |
 | REG-S2-02 | API/database | Three concurrent joins, same customer/counter | One 201; two 400; one active ticket |
 | REG-S2-03 | API/database | Yesterday's counter and ticket, scheduled reset, new join, repeat reset | Old ticket CANCELLED and retained; new number 1; new ticket preserved on repeat |
+| REG-S2-04 | API/database | Simultaneous joins by two different customers on same counter | Both 201; unique sequential queue numbers `[1, 2]` allocated via `FOR UPDATE` row lock |
 
-### Scheduler deployment (pending)
+### Scheduler deployment
 
-Run the built container as a Cloud Run Job with command `node` and argument
-`dist/src/daily-reset-job.js` from its server working directory. Use the existing
-private database connection and service-account configuration. Trigger that Job
-with an authenticated Cloud Scheduler schedule `0 0 * * *`, timezone `Etc/UTC`.
-Do not expose a public unauthenticated reset endpoint. Configure retries explicitly;
-no automatic retry configuration is assumed here. Scheduler/Job creation and
-execution evidence are still pending and must be verified before marking BR-05 deployed.
+- Provisioning script: `deploy/setup-daily-reset-scheduler.sh` provisions Cloud Run Job `s4ea94b90-daily-reset` (`node dist/src/daily-reset-job.js`, `--max-retries=2`) and Cloud Scheduler job `s4ea94b90-daily-reset-trigger` (`0 0 * * *`, timezone `Etc/UTC`, authenticated OAuth POST, `--max-retry-attempts=3`).
+- Release pipeline: `deploy/release.sh` automatically updates `s4ea94b90-daily-reset` image digest alongside `s4ea94b90` once the job is provisioned on GCP.
+- No unauthenticated public reset endpoint is exposed.
+- Operational step: run `PROJECT_ID=cpe-se-course-2026 REGION=asia-southeast1 bash deploy/setup-daily-reset-scheduler.sh` on GCP Cloud Shell to provision the live Cloud Scheduler & Job resources and record execution evidence.

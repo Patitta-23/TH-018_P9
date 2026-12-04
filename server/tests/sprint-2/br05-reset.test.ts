@@ -7,6 +7,7 @@ import { resetDailyQueues } from "../../src/services/daily-reset";
 let operator1Cookie: string;
 let operator2Cookie: string;
 let customerCookie: string;
+let customer2Cookie: string;
 let counter1Id: number;
 
 beforeAll(async () => {
@@ -18,6 +19,9 @@ beforeAll(async () => {
 
   const cust = await request(app).post("/api/auth/login").send({ email: "customer1@test.com", password: "password123" });
   customerCookie = cust.headers["set-cookie"]?.[0] ?? "";
+
+  const cust2 = await request(app).post("/api/auth/login").send({ email: "customer2@test.com", password: "password123" });
+  customer2Cookie = cust2.headers["set-cookie"]?.[0] ?? "";
 
   const board = await request(app).get("/api/board");
   counter1Id = board.body.counters.find((c: { name: string }) => c.name === "Counter A")?.id ?? 1;
@@ -91,6 +95,16 @@ describe("BR-05: Daily Queue Number Reset", () => {
     ));
     expect(results.map(r => r.status).sort()).toEqual([201, 400, 400]);
     expect(await prisma.queueTicket.count({ where: { counterId: counter1Id, status: "WAITING" } })).toBe(1);
+  });
+
+  it("REG-S2-04: concurrent joins by different customers allocate unique sequential numbers", async () => {
+    const [r1, r2] = await Promise.all([
+      request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id }),
+      request(app).post("/api/queues/join").set("Cookie", customer2Cookie).send({ counterId: counter1Id }),
+    ]);
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    const numbers = [r1.body.ticket.queueNumber, r2.body.ticket.queueNumber].sort((a, b) => a - b);
+    expect(numbers).toEqual([1, 2]);
   });
 
   it("TEST-29 (AC-29): Enforces BR-04 & role guard on /reset-daily (403 FORBIDDEN)", async () => {

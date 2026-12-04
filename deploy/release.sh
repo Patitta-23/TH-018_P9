@@ -7,6 +7,7 @@ set -euo pipefail
 : "${PROJECT_ID:?Required}" "${REGION:?Required}" "${IMAGE_TAG:?Required}"
 SERVICE_NAME="${SERVICE_NAME:-s4ea94b90}"
 MIGRATE_JOB_NAME="${MIGRATE_JOB_NAME:-s4ea94b90-migrate}"
+DAILY_RESET_JOB_NAME="${DAILY_RESET_JOB_NAME:-s4ea94b90-daily-reset}"
 ROLLBACK="${ROLLBACK:-false}"
 [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid image tag.' >&2; exit 1; }
 [[ "$ROLLBACK" == true || "$ROLLBACK" == false ]] || { echo 'Invalid rollback mode.' >&2; exit 1; }
@@ -18,6 +19,11 @@ DIGEST_IMAGE="$(gcloud artifacts docker images describe "$IMAGE" --project="$PRO
 if [[ "$ROLLBACK" == false ]]; then
   gcloud run jobs update "$MIGRATE_JOB_NAME" --image="$DIGEST_IMAGE" --project="$PROJECT_ID" --region="$REGION" --quiet
   gcloud run jobs execute "$MIGRATE_JOB_NAME" --wait --project="$PROJECT_ID" --region="$REGION" --quiet
+  if gcloud run jobs describe "$DAILY_RESET_JOB_NAME" --project="$PROJECT_ID" --region="$REGION" >/dev/null 2>&1; then
+    gcloud run jobs update "$DAILY_RESET_JOB_NAME" --image="$DIGEST_IMAGE" --project="$PROJECT_ID" --region="$REGION" --quiet
+  else
+    echo "Notice: $DAILY_RESET_JOB_NAME not provisioned yet; run deploy/setup-daily-reset-scheduler.sh."
+  fi
 else
   echo 'Rollback: reuse existing image; skip tests, build, migration and seed.'
 fi
