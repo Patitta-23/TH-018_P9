@@ -1,12 +1,13 @@
 {
   "name": "queue-service-server",
   "version": "1.0.0",
-  "description": "Queue and Service Management System — API Server",
+  "description": "Queue and Service Management System \u2014 API Server",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "start": "node dist/src/index.js",
-    "test": "vitest run tests/sprint-1"
+    "test": "vitest run tests",
+    "reset:daily": "node dist/src/daily-reset-job.js"
   },
   "dependencies": {
     "@prisma/client": "^6.7.0",

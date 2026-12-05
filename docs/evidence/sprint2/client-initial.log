@@ -1,0 +1,40 @@
+
+> queue-service-client@1.0.0 test
+> vitest run --reporter=verbose
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v1.6.1 /Users/janinee/Documents/New project/queue-service-sprint2/client
+
+ ✓ src/App.test.tsx > UI-01: App heading and login form > renders the app heading
+ ✓ src/App.test.tsx > UI-01: App heading and login form > renders the login form by default (not authenticated)
+ ✓ src/App.test.tsx > UI-01: App heading and login form > renders email and password inputs
+ ✓ src/sprint2.test.tsx > Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Analytics) > renders Skip, Daily Reset, and Analytics summary on Operator Dashboard
+ ✓ src/sprint2.test.tsx > Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Analytics) > renders category filter and Join Best Counter button on Customer Dashboard
+ ✓ src/App.test.tsx > UI-02: Successful Customer login shows customer dashboard > renders customer dashboard after successful login
+ ✓ src/App.test.tsx > UI-03: Login failure shows error message > displays an error when credentials are invalid
+ ✓ src/App.test.tsx > UI-04: Operator login shows operator dashboard > renders operator dashboard after Operator login
+ ✓ src/App.test.tsx > UI-07: AC-07b Multi-counter join rules & button states > disables Join for counter with active ticket and enables for other open counter
+ ✓ src/App.test.tsx > UI-07: AC-07b Multi-counter join rules & button states > keeps Join disabled for CLOSED counters regardless of tickets
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows 'Counter A' and sends every action to its assigned ID
+ ✓ src/App.test.tsx > UI-07: AC-07b Multi-counter join rules & button states > keeps Counter 1 Join disabled after joining Counter 2 (AC-07b / BR-01 multi-counter)
+ ✓ src/App.test.tsx > UI-05: Auto-refresh polling stops after view change > calls loadBoard and loadMyTicket after 3 s while on customer view
+ ✓ src/App.test.tsx > UI-06: Auto-refresh polling stops on unmount / view change > does not poll after component unmounts
+ ✓ src/App.test.tsx > Lab 6 UAT defect regressions (DEFECT-001 & DEFECT-004) > DEFECT-001: renders public queue board for signed-out visitors
+ ✓ src/App.test.tsx > Lab 6 UAT defect regressions (DEFECT-001 & DEFECT-004) > DEFECT-004: clears email and password inputs after logout
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows 'Counter B' and sends every action to its assigned ID
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows loading without an unassigned message or action controls
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows an unassigned message only for NO_ASSIGNED_COUNTER
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows a recoverable error for 401
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows a recoverable error for 403
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows a recoverable error for 404
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows a recoverable error for 500
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > shows a recoverable error for network
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > ignores an old counter response after logout and a new login
+ ✓ src/operator-counter.test.tsx > Issue #1 operator assignment regression > DEFECT-002: displays waiting in queue count on operator dashboard
+
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Start at  20:45:05
+   Duration  1.80s (transform 132ms, setup 261ms, collect 798ms, tests 1.15s, environment 1.50s, prepare 237ms)
+

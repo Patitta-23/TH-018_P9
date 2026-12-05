@@ -1,0 +1,76 @@
+
+> queue-service-server@1.0.0 test
+> vitest run tests --reporter=verbose
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v1.6.1 /Users/janinee/Documents/New project/queue-service-sprint2/server
+
+ ✓ tests/sprint-1/queues.test.ts > TEST-06: POST /api/queues/join — happy path > returns HTTP 201 with a WAITING ticket
+ ✓ tests/sprint-1/queues.test.ts > TEST-06: POST /api/queues/join — happy path > persists the ticket in the database
+ ✓ tests/sprint-1/queues.test.ts > TEST-07: Duplicate ticket rejected (BR-01) > returns 400 DUPLICATE_TICKET when customer already has an active ticket
+ ✓ tests/sprint-1/queues.test.ts > TEST-07: Duplicate ticket rejected (BR-01) > does NOT store a second ticket in the database
+ ✓ tests/sprint-1/queues.test.ts > TEST-07b: Customer joins a different counter — allowed > returns 201 for a different open counter
+ ✓ tests/sprint-1/queues.test.ts > TEST-08: Join closed counter rejected (BR-02) > returns 400 COUNTER_CLOSED
+ ✓ tests/sprint-1/queues.test.ts > TEST-09: GET /api/queues/my-ticket — with position > returns ticket with queue position
+ ✓ tests/sprint-1/queues.test.ts > TEST-10: GET /api/queues/my-ticket — no active ticket > returns 404 NO_ACTIVE_TICKET
+ ✓ tests/sprint-1/queues.test.ts > TEST-11: GET /api/board — no auth required > returns 200 with counters (no cookie)
+ ✓ tests/sprint-1/queues.test.ts > TEST-11: GET /api/board — no auth required > does not return any private user data
+ ✓ tests/sprint-1/queues.test.ts > TEST-12: DELETE /api/queues/my-ticket — WAITING ticket > returns 200 and sets ticket to CANCELLED
+ ✓ tests/sprint-1/queues.test.ts > TEST-13: DELETE /api/queues/my-ticket — IN_SERVICE blocked > returns 400 TICKET_IN_SERVICE
+ ✓ tests/sprint-1/counters.test.ts > TEST-14: PATCH /api/counters/:id/status — Operator opens counter > returns 200 and counter status = OPEN
+ ✓ tests/sprint-1/counters.test.ts > TEST-15: POST /api/counters/:id/next — calls next customer > returns 200 and ticket becomes IN_SERVICE
+ ✓ tests/sprint-1/counters.test.ts > TEST-15: POST /api/counters/:id/next — calls next customer > increments counter's currentServing number
+ ✓ tests/sprint-1/counters.test.ts > TEST-16: Call next blocked while customer is IN_SERVICE (BR-03) > returns 400 CUSTOMER_IN_SERVICE
+ ✓ tests/sprint-1/counters.test.ts > TEST-17: POST /api/counters/:id/serve — mark served > returns 200 and ticket becomes SERVED
+ ✓ tests/sprint-1/counters.test.ts > TEST-18: Operator forbidden on another operator's counter (BR-04) > returns 403 FORBIDDEN when calling next on other's counter
+ ✓ tests/sprint-1/counters.test.ts > TEST-18: Operator forbidden on another operator's counter (BR-04) > returns 403 FORBIDDEN when changing status of other's counter
+ ✓ tests/sprint-1/auth.test.ts > TEST-01: POST /api/auth/login — valid Customer > returns HTTP 200
+ ✓ tests/sprint-1/auth.test.ts > TEST-01: POST /api/auth/login — valid Customer > sets an HTTP-only token cookie
+ ✓ tests/sprint-1/auth.test.ts > TEST-01: POST /api/auth/login — valid Customer > returns user with role CUSTOMER
+ ✓ tests/sprint-1/auth.test.ts > TEST-01b: POST /api/auth/login — valid Operator > returns role OPERATOR
+ ✓ tests/sprint-1/auth.test.ts > TEST-02: POST /api/auth/login — wrong password > returns HTTP 401
+ ✓ tests/sprint-1/auth.test.ts > TEST-02: POST /api/auth/login — wrong password > does not set a cookie
+ ✓ tests/sprint-1/auth.test.ts > TEST-02: POST /api/auth/login — wrong password > does not return private user data
+ ✓ tests/sprint-1/auth.test.ts > TEST-03: POST /api/auth/logout > returns 200 and clears cookie
+ ✓ tests/sprint-1/auth.test.ts > TEST-04: Unauthenticated request to protected endpoint > returns HTTP 401 without private data
+ ✓ tests/sprint-1/auth.test.ts > TEST-05: Customer accessing Operator endpoint > returns HTTP 403
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > TEST-27 (AC-27): Lazy rollover resets currentServing to 0 and restarts queueNumber at 1 on new serviceDate
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > TEST-28 (AC-28): POST /api/counters/:id/reset-daily resets currentServing and archives active tickets
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > REG-S2-03: scheduled reset preserves history and is a no-op on repeated same-day runs
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > REG-S2-01: cancelling a ticket does not reuse its number on the same service day
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > REG-S2-02: concurrent joins by one customer create only one active ticket
+ ✓ tests/sprint-2/br05-reset.test.ts > BR-05: Daily Queue Number Reset > TEST-29 (AC-29): Enforces BR-04 & role guard on /reset-daily (403 FORBIDDEN)
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > returns only operator 0's assigned counter, ignoring query identity
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > returns only operator 1's assigned counter, ignoring query identity
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > rejects unauthenticated requests (undefined)
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > rejects unauthenticated requests (token=invalid)
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > rejects customers
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > returns a distinct no-assignment result
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > does not expose database details on failure
+ ✓ tests/sprint-1/my-counter.test.ts > Issue #1: authenticated counter lookup > keeps the public board free of operator identity
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 0 cannot mutate the other counter > rejects status without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 0 cannot mutate the other counter > rejects next without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 0 cannot mutate the other counter > rejects serve without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 1 cannot mutate the other counter > rejects status without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 1 cannot mutate the other counter > rejects next without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > AC-18: operator 1 cannot mutate the other counter > rejects serve without changing the database
+ ✓ tests/sprint-1/my-counter.test.ts > DEFECT-002: operator counter waitingCount > returns waitingCount matching WAITING tickets for the operator's counter
+ ✓ tests/sprint-2/f08-skip.test.ts > F-08: POST /api/counters/:id/skip — Skip / No-Show Handling > TEST-19 (AC-19): Operator skips current IN_SERVICE ticket and can call next
+ ✓ tests/sprint-2/f08-skip.test.ts > F-08: POST /api/counters/:id/skip — Skip / No-Show Handling > TEST-20 (AC-20): Returns 404 NO_IN_SERVICE when no ticket is IN_SERVICE
+ ✓ tests/sprint-2/f08-skip.test.ts > F-08: POST /api/counters/:id/skip — Skip / No-Show Handling > TEST-21 (AC-21): Enforces BR-04 & role guard (403 FORBIDDEN)
+ ✓ tests/sprint-2/f08-skip.test.ts > F-08: POST /api/counters/:id/skip — Skip / No-Show Handling > TEST-22 (AC-22): Skipped customer can join the same counter again
+ ✓ tests/sprint-2/f09-category.test.ts > F-09: Queue Category Routing > TEST-23 (AC-23): GET /api/board?category=BILLING filters counters by category
+ ✓ tests/sprint-2/f09-category.test.ts > F-09: Queue Category Routing > TEST-24 (AC-24): POST /api/queues/join with { category } routes to OPEN counter with fewest WAITING tickets
+ ✓ tests/sprint-2/f09-category.test.ts > F-09: Queue Category Routing > TEST-25 (AC-25): Returns 404 NO_OPEN_COUNTER_FOR_CATEGORY when matching counters are CLOSED
+ ✓ tests/sprint-2/f09-category.test.ts > F-09: Queue Category Routing > TEST-26 (AC-26): Enforces BR-01 DUPLICATE_TICKET when routed counter already has active ticket for customer
+ ✓ tests/sprint-3/f10-analytics.test.ts > Sprint 3 F-10: Operator Counter Analytics > TEST-30 (AC-30): Returns zeroed analytics when counter has no tickets
+ ✓ tests/sprint-3/f10-analytics.test.ts > Sprint 3 F-10: Operator Counter Analytics > TEST-31 (AC-31): Computes servedCount, skippedCount, waitingCount, and avgWaitMinutes accurately
+ ✓ tests/sprint-3/f10-analytics.test.ts > Sprint 3 F-10: Operator Counter Analytics > TEST-32 (AC-32): Enforces BR-04 (403 FORBIDDEN for other operator)
+ ✓ tests/sprint-3/f10-analytics.test.ts > Sprint 3 F-10: Operator Counter Analytics > TEST-33 (AC-33): Rejects unauthenticated (401) and customer (403) requests
+
+ Test Files  8 passed (8)
+      Tests  62 passed (62)
+   Start at  20:47:56
+   Duration  11.47s (transform 129ms, setup 0ms, collect 860ms, tests 9.79s, environment 1ms, prepare 338ms)
+
