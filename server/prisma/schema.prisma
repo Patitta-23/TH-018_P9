@@ -65,6 +65,7 @@ model QueueTicket {
   queueNumber Int
   status      TicketStatus @default(WAITING)
   createdAt   DateTime     @default(now())
+  calledAt    DateTime?
   updatedAt   DateTime     @updatedAt
 
   customerId  Int

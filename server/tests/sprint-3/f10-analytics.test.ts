@@ -80,4 +80,30 @@ describe("Sprint 3 F-10: Operator Counter Analytics", () => {
     const cust = await request(app).get(`/api/counters/${counter1Id}/analytics`).set("Cookie", customerCookie);
     expect(cust.status).toBe(403);
   });
+
+  it("TEST-34 (AC-34): avgWaitMinutes excludes service duration by using calledAt - createdAt", async () => {
+    const joinRes = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(joinRes.status).toBe(201);
+    const ticketId = joinRes.body.ticket.id as number;
+
+    const nextRes = await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
+    expect(nextRes.status).toBe(200);
+    expect(nextRes.body.ticket.calledAt).toBeTruthy();
+
+    const serveRes = await request(app).post(`/api/counters/${counter1Id}/serve`).set("Cookie", operator1Cookie);
+    expect(serveRes.status).toBe(200);
+
+    // Simulate 2 min wait (createdAt -> calledAt) and 8 min service (calledAt -> updatedAt)
+    const now = Date.now();
+    const createdAt = new Date(now - 10 * 60_000);
+    const calledAt = new Date(now - 8 * 60_000);
+    await prisma.queueTicket.update({
+      where: { id: ticketId },
+      data: { createdAt, calledAt },
+    });
+
+    const analyticsRes = await request(app).get(`/api/counters/${counter1Id}/analytics`).set("Cookie", operator1Cookie);
+    expect(analyticsRes.status).toBe(200);
+    expect(analyticsRes.body.analytics.avgWaitMinutes).toBe(2);
+  });
 });

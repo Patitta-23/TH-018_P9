@@ -489,7 +489,7 @@ app.post(
       const [updatedTicket] = await prisma.$transaction([
         prisma.queueTicket.update({
           where: { id: nextTicket.id },
-          data: { status: "IN_SERVICE" },
+          data: { status: "IN_SERVICE", calledAt: new Date() },
         }),
         prisma.counter.update({
           where: { id: counterId },
@@ -677,7 +677,7 @@ app.get(
       const dayStart = new Date(`${utcDateKey(counter.serviceDate)}T00:00:00.000Z`);
       const tickets = await prisma.queueTicket.findMany({
         where: { counterId, createdAt: { gte: dayStart } },
-        select: { status: true, createdAt: true, updatedAt: true },
+        select: { status: true, createdAt: true, calledAt: true, updatedAt: true },
       });
 
       let servedCount = 0;
@@ -689,7 +689,8 @@ app.get(
       for (const t of tickets) {
         if (t.status === "SERVED") {
           servedCount++;
-          totalWaitMs += Math.max(0, t.updatedAt.getTime() - t.createdAt.getTime());
+          const waitEnd = t.calledAt ?? t.updatedAt;
+          totalWaitMs += Math.max(0, waitEnd.getTime() - t.createdAt.getTime());
         } else if (t.status === "SKIPPED") {
           skippedCount++;
         } else if (t.status === "CANCELLED") {
