@@ -18,7 +18,16 @@ DIGEST_IMAGE="$(gcloud artifacts docker images describe "$IMAGE" --project="$PRO
 
 if [[ "$ROLLBACK" == false ]]; then
   gcloud run jobs update "$MIGRATE_JOB_NAME" --image="$DIGEST_IMAGE" --project="$PROJECT_ID" --region="$REGION" --quiet
-  gcloud run jobs execute "$MIGRATE_JOB_NAME" --wait --project="$PROJECT_ID" --region="$REGION" --quiet
+  if ! gcloud run jobs execute "$MIGRATE_JOB_NAME" --wait --project="$PROJECT_ID" --region="$REGION" --quiet; then
+    echo "::error::Migration job $MIGRATE_JOB_NAME failed. Fetching latest execution logs..."
+    LATEST_EXEC="$(gcloud run jobs executions list --job="$MIGRATE_JOB_NAME" --project="$PROJECT_ID" --region="$REGION" --limit=1 --format='value(metadata.name)' || true)"
+    if [[ -n "$LATEST_EXEC" ]]; then
+      echo "Latest execution: $LATEST_EXEC"
+      gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$LATEST_EXEC\"" \
+        --project="$PROJECT_ID" --limit=50 --format='value(textPayload)' || true
+    fi
+    exit 1
+  fi
   if gcloud run jobs describe "$DAILY_RESET_JOB_NAME" --project="$PROJECT_ID" --region="$REGION" >/dev/null 2>&1; then
     gcloud run jobs update "$DAILY_RESET_JOB_NAME" --image="$DIGEST_IMAGE" --project="$PROJECT_ID" --region="$REGION" --quiet
   else
