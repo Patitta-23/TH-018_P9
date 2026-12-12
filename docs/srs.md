@@ -82,7 +82,7 @@
 | **BR-04** | An Operator can only manage and view analytics for the counter assigned to them; acting on another operator's counter returns `403 FORBIDDEN` | Sprint 1–3 |
 | **BR-05** | Queue numbers reset to `1` (`currentServing = 0`) per counter at the start of each UTC service day; leftover active tickets are archived as `CANCELLED`. Same-day cancellations do not reuse numbers. | Sprint 2 |
 
-> **Approved Scope Revision Note (2026-11-29):** On `F-08` (Skip/No-show), the team retained skipping the currently `IN_SERVICE` ticket (rather than `WAITING`) so an operator can clear an absent called customer and immediately advance the queue.
+> **Team Scope Revision Note (2026-11-29):** On `F-08` (Skip/No-show), the team confirmed retaining skipping the currently `IN_SERVICE` ticket (rather than `WAITING`) so an operator can clear an absent called customer and immediately advance the queue (formal TA/course scope approval is tracked separately).
 
 ---
 

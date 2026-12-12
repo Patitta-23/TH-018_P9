@@ -16,8 +16,8 @@
 | **FR-05** | F-05 Mark Served + `waitingCount` | Sprint 1 / L6 | AC-17, DEFECT-002 | API + UI | `server/tests/sprint-1/counters.test.ts` (`TEST-17`), `server/tests/sprint-1/my-counter.test.ts`, `client/src/operator-counter.test.tsx` | ✅ PASS (`fd43971`..curr) |
 | **FR-06** | F-06 Open/Close Counter | Sprint 1 | AC-14 | API + UI | `server/tests/sprint-1/counters.test.ts` (`TEST-14`) | ✅ PASS (`958e3af`..curr) |
 | **FR-07** | F-07 Public Queue Board | Sprint 1 / L6 | AC-11, DEFECT-001 | API + UI | `server/tests/sprint-1/queues.test.ts` (`TEST-11`), `client/src/App.test.tsx` (`DEFECT-001`) | ✅ PASS (`fd43971`..curr) |
-| **FR-08** | F-08 Skip / No-show (`SKIPPED`) | Sprint 2 | AC-19..AC-22 | API + UI | `server/tests/sprint-2/f08-skip.test.ts` (`TEST-19`..`22`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`4ae5445`..curr) |
-| **FR-09** | F-09 Queue Category Routing | Sprint 2 | AC-23..AC-26 | API + UI | `server/tests/sprint-2/f09-category.test.ts` (`TEST-23`..`26`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`4ae5445`..curr) |
+| **FR-08** | F-08 Skip / No-show (`SKIPPED`) | Sprint 2 | AC-19..AC-22, AC-20b, AC-21b | API + UI | `server/tests/sprint-2/f08-skip.test.ts` (`TEST-19`..`22`, `20b`, `21b`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`6a2bbf1`..curr) |
+| **FR-09** | F-09 Queue Category Routing | Sprint 2 | AC-23..AC-26, AC-23b..26b | API + UI | `server/tests/sprint-2/f09-category.test.ts` (`TEST-23`..`26`, `23b`, `23c`, `24b`, `25b`, `26b`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`8c728fe`..curr) |
 | **FR-10** | F-10 Operator Analytics Dashboard | Sprint 3 | AC-30..AC-34 | API + UI | `server/tests/sprint-3/f10-analytics.test.ts` (`TEST-30`..`34`), `client/src/sprint2.test.tsx` | ✅ PASS locally (`dc2f10b`) |
 | **BR-01** | F-01 Duplicate ticket prevention | Sprint 1 | AC-07, AC-07b | API + UI | `server/tests/sprint-1/queues.test.ts` (`TEST-07`, `TEST-07b`), `client/src/App.test.tsx` (`UI-07`) | ✅ PASS (`958e3af`..curr) |
 | **BR-02** | F-01 Closed counter rejection | Sprint 1 | AC-08 | API integration | `server/tests/sprint-1/queues.test.ts` (`TEST-08`) | ✅ PASS (`958e3af`..curr) |
@@ -35,8 +35,8 @@
 
 | Item | Current Status | Remaining Planned Verification / Action | Target |
 |---|---|---|---|
-| **F-08 Scope Revision** | Approved by product team (2026-11-29): skips `IN_SERVICE` rather than `WAITING` | Confirm acceptance in teammate PR review & Deliverable 2 | Deliverable 2 |
+| **F-08 Scope Revision** | Team confirmed retaining `IN_SERVICE -> SKIPPED` (`F-08-skip-noshow.md` v1.1); formal TA/course approval tracked separately | Confirm formal course scope approval if required | By 13 Dec 2026 |
 | **BR-05 Cloud Scheduler Execution** | Code, unit/DB tests (`7/7`), and `deploy/setup-daily-reset-scheduler.sh` implemented (`2329b50`) | Run `deploy/setup-daily-reset-scheduler.sh` on GCP Cloud Shell after `main` deploy and capture execution log | By 13 Dec 2026 |
-| **DEFECT-002 Minor Limitation** | `waitingCount` displays on load/reload; does not auto-decrement in-place after Call Next | Optional UI state decrement after Call Next/Serve without breaking `operator-counter.test.tsx` | By 13 Dec 2026 |
-| **Sprint 2/3 PR Integration & Live Smoke** | Implemented and tested locally across feature branches (`dc2f10b`, `2329b50`) | Merge PRs (`#33`, `#32`, `#31`) → `feat/sprint2-continuation` → `sprint1-staging` → `main` → verify live Cloud Run deployment | Deliverable 2 |
+| **DEFECT-002 Minor Limitation** | `waitingCount` displays on load/reload; does not auto-decrement in-place after Call Next / Skip | Optional UI state decrement after Call Next/Serve/Skip without breaking `operator-counter.test.tsx` | By 13 Dec 2026 |
+| **Sprint 2/3 PR Integration & Live Smoke** | PRs `#36`, `#37`, `#39`, `#40`, `#41` merged into `feat/sprint2-continuation`; `PR #38` & `PR #30` open | Review & merge `PR #38` → `feat/sprint2-continuation` → `PR #30` (`sprint1-staging`) → `main` → verify live Cloud Run deployment | By 13 Dec 2026 |
 | **Excluded Features** | Admin role, self-registration, SMS/email, multi-branch, mobile native | Explicitly out of scope per `docs/srs.md` §A.3 | Not planned |
