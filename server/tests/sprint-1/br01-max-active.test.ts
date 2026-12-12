@@ -113,7 +113,7 @@ describe("Lab 7 BR-01 v1.1: Max 2 active queues per customer", () => {
 
     // Cancel ticket 1 -> active count drops from 2 to 1
     const cancelRes = await request(app)
-      .delete(`/api/queues/${join1.body.ticket.id}`)
+      .delete(`/api/queues/my-ticket?counter_id=${counter1Id}`)
       .set("Cookie", customerCookie);
     expect(cancelRes.status).toBe(200);
 
@@ -124,9 +124,8 @@ describe("Lab 7 BR-01 v1.1: Max 2 active queues per customer", () => {
       .send({ counterId: counter3Id });
     expect(join3.status).toBe(201);
 
-    // Operator calls & skips Counter A? Re-open flow: test SERVED freeing a slot on Counter A
-    // First cancel Counter C ticket, rejoin Counter A, call next + serve -> active count drops to 1
-    await request(app).delete(`/api/queues/${join3.body.ticket.id}`).set("Cookie", customerCookie);
+    // Operator calls & serves Counter A -> active count drops to 1
+    await request(app).delete(`/api/queues/my-ticket?counter_id=${counter3Id}`).set("Cookie", customerCookie);
     await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
     await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
     await request(app).post(`/api/counters/${counter1Id}/serve`).set("Cookie", operator1Cookie);
