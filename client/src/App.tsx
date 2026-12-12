@@ -210,6 +210,10 @@ function App() {
         ACTIVE_STATUSES.includes(item.ticket?.status)
     );
   };
+  const activeTicketCount = myTickets.filter((item) =>
+    ACTIVE_STATUSES.includes(item.ticket?.status)
+  ).length;
+  const maxActiveQueuesReached = activeTicketCount >= 2;
 
   // ─────────────────────────────────────────────────────
   // AUTH ACTIONS
@@ -704,12 +708,21 @@ function App() {
                     <button
                       type="button"
                       className="btn btn-outline-primary btn-sm"
+                      disabled={maxActiveQueuesReached || joiningCounterId !== null}
                       onClick={handleJoinByCategory}
                       data-testid="join-category-btn"
                     >
                       Join Best Counter
                     </button>
                   </div>
+                  {maxActiveQueuesReached && (
+                    <div
+                      className="alert alert-warning py-2 small"
+                      data-testid="max-active-queues-notice"
+                    >
+                      Maximum 2 active queues reached. Cancel or finish an active queue before joining another.
+                    </div>
+                  )}
                   {counters.length === 0 ? (
                     <p className="text-muted">No counters available.</p>
                   ) : (
@@ -745,6 +758,7 @@ function App() {
                                   disabled={
                                     c.status === "CLOSED" ||
                                     hasActiveTicket ||
+                                    maxActiveQueuesReached ||
                                     joiningCounterId !== null
                                   }
                                   onClick={() => handleJoinQueue(c.id)}

@@ -159,8 +159,9 @@ app.get(
 // POST /api/queues/join
 // Customer joins an open counter queue (FR-01).
 // Business rules enforced:
-//   BR-01 — no duplicate active ticket for the same counter
+//   BR-01 — no duplicate active ticket for the same counter & max 2 active queues per customer
 //   BR-02 — counter must be OPEN
+const MAX_ACTIVE_QUEUES = 2;
 app.post(
   "/api/queues/join",
   requireAuth,
@@ -232,6 +233,16 @@ app.post(
           return { error: "DUPLICATE_TICKET" as const };
         }
 
+        const activeCount = await tx.queueTicket.count({
+          where: {
+            customerId,
+            status: { in: ["WAITING", "IN_SERVICE"] },
+          },
+        });
+        if (activeCount >= MAX_ACTIVE_QUEUES) {
+          return { error: "MAX_ACTIVE_QUEUES_REACHED" as const };
+        }
+
         const serviceDayStart = new Date(`${utcDateKey(serviceDate)}T00:00:00.000Z`);
         const last = await tx.queueTicket.findFirst({
           where: {
@@ -253,6 +264,14 @@ app.post(
         res.status(400).json({
           error: "You already have an active ticket for this queue",
           code: "DUPLICATE_TICKET",
+        });
+        return;
+      }
+
+      if ("error" in result && result.error === "MAX_ACTIVE_QUEUES_REACHED") {
+        res.status(400).json({
+          error: "Maximum of 2 active queues reached",
+          code: "MAX_ACTIVE_QUEUES_REACHED",
         });
         return;
       }
