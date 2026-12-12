@@ -102,4 +102,12 @@ describe("Issue #1 operator assignment regression", () => {
     render(<App />);
     expect(await screen.findByTestId("waiting-count")).toHaveTextContent("3");
   });
+
+  it("F-06 Close Counter Guard (AC-38): disables Close Counter while a customer is IN_SERVICE", async () => {
+    setup({ ...counterA, status: "OPEN", hasInService: true } as typeof counterA);
+    render(<App />);
+    const closeBtn = await screen.findByTestId("close-counter-btn");
+    expect(closeBtn).toBeDisabled();
+    expect(screen.getByTestId("close-counter-guard-notice")).toBeInTheDocument();
+  });
 });

@@ -196,5 +196,29 @@ describe("TEST-18: Operator forbidden on another operator's counter (BR-04)", ()
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("FORBIDDEN");
   });
+
+  it("TEST-38 (AC-38): blocks closing counter with 400 CUSTOMER_IN_SERVICE while a ticket is IN_SERVICE", async () => {
+    await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counter_id: counter1Id });
+    await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
+
+    const blockedRes = await request(app)
+      .patch(`/api/counters/${counter1Id}/status`)
+      .set("Cookie", operator1Cookie)
+      .send({ status: "CLOSED" });
+    expect(blockedRes.status).toBe(400);
+    expect(blockedRes.body.code).toBe("CUSTOMER_IN_SERVICE");
+
+    const stillOpen = await prisma.counter.findUniqueOrThrow({ where: { id: counter1Id } });
+    expect(stillOpen.status).toBe("OPEN");
+
+    // After serving the active customer, closing succeeds
+    await request(app).post(`/api/counters/${counter1Id}/serve`).set("Cookie", operator1Cookie);
+    const closedRes = await request(app)
+      .patch(`/api/counters/${counter1Id}/status`)
+      .set("Cookie", operator1Cookie)
+      .send({ status: "CLOSED" });
+    expect(closedRes.status).toBe(200);
+    expect(closedRes.body.counter.status).toBe("CLOSED");
+  });
 });
 

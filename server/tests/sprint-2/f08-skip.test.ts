@@ -60,10 +60,7 @@ describe("F-08: POST /api/counters/:id/skip — Skip / No-Show Handling", () => 
   it("TEST-20b (AC-20b): Returns 400 COUNTER_CLOSED and leaves IN_SERVICE ticket unchanged when counter is CLOSED", async () => {
     const joinRes = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
     await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
-    await request(app)
-      .patch(`/api/counters/${counter1Id}/status`)
-      .set("Cookie", operator1Cookie)
-      .send({ status: "CLOSED" });
+    await prisma.counter.update({ where: { id: counter1Id }, data: { status: "CLOSED" } });
 
     const skipRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", operator1Cookie);
     expect(skipRes.status).toBe(400);

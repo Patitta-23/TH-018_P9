@@ -64,7 +64,7 @@
 | **FR-03** | A Customer can cancel their active WAITING ticket | Must | Sprint 1 |
 | **FR-04** | An Operator can call the next customer in queue (advance serving number and record `calledAt`) | Must | Sprint 1 (updated S3) |
 | **FR-05** | An Operator can mark the current customer as served/completed | Must | Sprint 1 |
-| **FR-06** | An Operator can open or close their assigned service counter | Must | Sprint 1 |
+| **FR-06** | An Operator can open or close their assigned service counter; closing is blocked (`400 CUSTOMER_IN_SERVICE`) while a customer is `IN_SERVICE` | Must | Sprint 1 / Final |
 | **FR-07** | The system displays currently-serving numbers on a public board on `/` (no login required) | Must | Sprint 1 (fixed Lab 6) |
 | **FR-08** | An Operator can skip an unresponding `IN_SERVICE` customer (`SKIPPED`), freeing the counter to call next | Must | Sprint 2 |
 | **FR-09** | A Customer can filter counters by service category and join via category-based auto-routing (least waiting queue) | Must | Sprint 2 |
