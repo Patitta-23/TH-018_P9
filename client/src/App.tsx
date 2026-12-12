@@ -16,6 +16,7 @@ interface Counter {
   status: "OPEN" | "CLOSED";
   currentServing: number;
   waitingCount?: number;
+  hasInService?: boolean;
 }
 
 interface CounterAnalytics {
@@ -351,7 +352,7 @@ function App() {
       }
       setOperatorMsg(`📢 Now serving #${data.ticket.queueNumber}`);
       setMyCounter((prev) =>
-        prev ? { ...prev, currentServing: data.ticket.queueNumber } : prev
+        prev ? { ...prev, currentServing: data.ticket.queueNumber, hasInService: true } : prev
       );
     } catch {
       setOperatorError("Failed to call next customer.");
@@ -373,6 +374,7 @@ function App() {
         return;
       }
       setOperatorMsg(`✅ Ticket #${data.ticket.id} marked as SERVED.`);
+      setMyCounter((prev) => (prev ? { ...prev, hasInService: false } : prev));
     } catch {
       setOperatorError("Failed to mark as served.");
     }
@@ -410,6 +412,7 @@ function App() {
         return;
       }
       setOperatorMsg(`⏭️ Ticket #${data.ticket.queueNumber} marked as SKIPPED.`);
+      setMyCounter((prev) => (prev ? { ...prev, hasInService: false } : prev));
       void loadAnalytics(myCounter.id);
     } catch {
       setOperatorError("Failed to skip customer.");
@@ -843,13 +846,24 @@ function App() {
                           Open Counter
                         </button>
                       ) : (
-                        <button
-                          className="btn btn-secondary"
-                          onClick={() => handleCounterStatus("CLOSED")}
-                          data-testid="close-counter-btn"
-                        >
-                          Close Counter
-                        </button>
+                        <>
+                          <button
+                            className="btn btn-secondary"
+                            disabled={Boolean(myCounter.hasInService)}
+                            onClick={() => handleCounterStatus("CLOSED")}
+                            data-testid="close-counter-btn"
+                          >
+                            Close Counter
+                          </button>
+                          {myCounter.hasInService && (
+                            <div
+                              className="alert alert-warning py-2 small mb-0"
+                              data-testid="close-counter-guard-notice"
+                            >
+                              Finish or skip the current IN_SERVICE customer before closing the counter.
+                            </div>
+                          )}
+                        </>
                       )}
                       <button
                         className="btn btn-primary"

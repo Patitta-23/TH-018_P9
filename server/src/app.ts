@@ -141,10 +141,15 @@ app.get(
         res.status(404).json({ error: "No counter assigned", code: "NO_ASSIGNED_COUNTER" });
         return;
       }
-      const waitingCount = await prisma.queueTicket.count({
-        where: { counterId: counter.id, status: "WAITING" },
-      });
-      res.status(200).json({ counter: { ...counter, waitingCount } });
+      const [waitingCount, inServiceCount] = await Promise.all([
+        prisma.queueTicket.count({
+          where: { counterId: counter.id, status: "WAITING" },
+        }),
+        prisma.queueTicket.count({
+          where: { counterId: counter.id, status: "IN_SERVICE" },
+        }),
+      ]);
+      res.status(200).json({ counter: { ...counter, waitingCount, hasInService: inServiceCount > 0 } });
     } catch (error) {
       console.error("Operator counter fetch failed:", error);
       res.status(500).json({ error: "Failed to load your counter", code: "COUNTER_LOAD_FAILED" });
@@ -443,12 +448,32 @@ app.patch(
         return;
       }
 
-      const updated = await prisma.counter.update({
-        where: { id: counterId },
-        data: { status },
+      const result = await prisma.$transaction(async (tx) => {
+        if (status === "CLOSED") {
+          await tx.$queryRaw`SELECT id FROM "Counter" WHERE id = ${counterId} FOR UPDATE`;
+          const activeService = await tx.queueTicket.findFirst({
+            where: { counterId, status: "IN_SERVICE" },
+          });
+          if (activeService) {
+            return { error: "CUSTOMER_IN_SERVICE" as const };
+          }
+        }
+        const updated = await tx.counter.update({
+          where: { id: counterId },
+          data: { status },
+        });
+        return { updated };
       });
 
-      res.status(200).json({ counter: { id: updated.id, status: updated.status } });
+      if ("error" in result && result.error === "CUSTOMER_IN_SERVICE") {
+        res.status(400).json({
+          error: "Cannot close counter while a customer is in service",
+          code: "CUSTOMER_IN_SERVICE",
+        });
+        return;
+      }
+
+      res.status(200).json({ counter: { id: result.updated.id, status: result.updated.status } });
     } catch (error) {
       console.error("Update counter status failed:", error);
       res.status(500).json({ error: "Failed to update counter status" });
