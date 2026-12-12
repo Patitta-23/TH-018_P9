@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import App from "./App";
 
 describe("Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Analytics)", () => {
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -45,7 +46,7 @@ describe("Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Ana
 
     expect(await screen.findByTestId("skip-btn")).toBeInTheDocument();
     expect(screen.getByTestId("daily-reset-btn")).toBeInTheDocument();
-    expect(screen.getByTestId("operator-analytics")).toHaveTextContent("4");
+    expect(await screen.findByTestId("operator-analytics")).toHaveTextContent("4");
 
     fireEvent.click(screen.getByTestId("skip-btn"));
     await waitFor(() => {
