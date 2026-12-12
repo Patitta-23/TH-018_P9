@@ -44,8 +44,8 @@ An Operator can mark the current `IN_SERVICE` customer ticket as `SKIPPED` (no-s
 
 - On Operator Dashboard, when `myCounter.status === "OPEN"`, display a **"⏭️ Skip / No-Show"** button (`data-testid="skip-btn"`) alongside "Call Next" and "Mark Served".
 - Clicking "Skip / No-Show" calls `POST /api/counters/:id/skip`:
-  - On `200`: show success banner (`"Ticket #N marked as SKIPPED"`) and refresh `myCounter` (`waitingCount`) & analytics.
-  - On `404` (`NO_IN_SERVICE`): show error banner (`"No customer currently in service"`).
+  - On `200`: show success banner (`"⏭️ Ticket #N marked as SKIPPED."`) and refresh `analytics` (`loadAnalytics`).
+  - On `404` (`NO_IN_SERVICE`): show error banner with server error (`"No customer in service"`).
 - On Customer Dashboard, if a ticket has status `SKIPPED`, it is no longer returned as an active ticket by `GET /api/queues/my-ticket`, and the customer can join a queue again without `DUPLICATE_TICKET` rejection.
 
 ---
