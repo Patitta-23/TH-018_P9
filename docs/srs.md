@@ -76,7 +76,7 @@
 
 | ID | Rule | Sprint |
 |----|------|--------|
-| **BR-01** | A Customer **cannot** join the same queue if they already have an active (`WAITING` or `IN_SERVICE`) ticket for that counter | Sprint 1 |
+| **BR-01** | A Customer **cannot** join the same queue if they already have an active (`WAITING` or `IN_SERVICE`) ticket for that counter (`DUPLICATE_TICKET`), and **cannot** hold more than **2 active queues simultaneously** across all counters (`MAX_ACTIVE_QUEUES_REACHED`) | Sprint 1 / Lab 7 v1.1 |
 | **BR-02** | A Customer **cannot** join a queue whose counter status is `CLOSED` | Sprint 1 |
 | **BR-03** | An Operator **cannot** call the next customer while the current customer is still `IN_SERVICE` | Sprint 1 |
 | **BR-04** | An Operator can only manage and view analytics for the counter assigned to them; acting on another operator's counter returns `403 FORBIDDEN` | Sprint 1–3 |
@@ -105,6 +105,6 @@
 | 2 | Decision | Use JWT (stateless) stored in HTTP-only cookie | Simplifies API testing; prevents XSS token theft |
 | 3 | Decision | Queue number is a sequential integer per counter per UTC day | Never reuses cancelled numbers within the same UTC day (`REG-S2-01`) |
 | 4 | Assumption | Seed accounts are sufficient (no self-registration required) | Seeded idempotently via `prisma/seed.ts` |
-| 5 | Decision | Customer can hold active tickets at multiple different counters simultaneously | BR-01 applies per-counter (`(customerId, counterId)`), not globally |
+| 5 | Decision | Customer may hold active tickets at **up to 2** different counters simultaneously (revised in Lab 7 from unlimited) | BR-01 checks per-counter duplicate (`(customerId, counterId)`) AND global cap (`COUNT(*) < 2` where `status IN ('WAITING', 'IN_SERVICE')`) |
 | 6 | Decision | Business rules enforced in API layer inside Prisma transactions | `SELECT ... FOR UPDATE` on Counter row serializes allocation & daily rollover |
 | 7 | Decision | `avgWaitMinutes` uses `calledAt - createdAt` | Isolates queue wait time from service duration (`updatedAt - calledAt`); falls back to `updatedAt` only for legacy rows (`Issue #33`) |

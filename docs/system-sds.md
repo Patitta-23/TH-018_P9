@@ -82,7 +82,7 @@ QueueTicket
 **Key Constraints & Concurrency Design:**
 - `User.email` — unique index
 - `Counter.operatorId` — unique nullable FK (one-to-one operator assignment)
-- **BR-01 duplicate prevention:** application-level query inside counter-locked transaction filtering `status IN (WAITING, IN_SERVICE)` per `(customerId, counterId)`
+- **BR-01 duplicate prevention & active queue cap (Lab 7 v1.1):** application-level checks inside the transaction filtering `status IN (WAITING, IN_SERVICE)` per `(customerId, counterId)` (`400 DUPLICATE_TICKET`) and globally per `customerId` (`COUNT(*) >= 2` → `400 MAX_ACTIVE_QUEUES_REACHED`)
 - **Queue number allocation & BR-05 concurrency (`REG-S2-01`..`04`):** `POST /api/queues/join` and `resetDailyQueues` acquire `SELECT id FROM "Counter" WHERE id = $id FOR UPDATE` inside `prisma.$transaction`, ensuring sequential `queueNumber` allocation without reusing cancelled numbers within the same UTC `serviceDate`
 - **Database Migrations:**
   - `20261114152646_init` — initial schema (`User`, `Counter`, `QueueTicket`)
