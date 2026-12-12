@@ -41,7 +41,7 @@ describe("Issue #1: authenticated counter lookup", () => {
     const res = await request(app).get(`${endpoint}?operatorId=999&counterId=999`).set("Cookie", cookies[index]);
     expect(res.status).toBe(200);
     expect(res.body.counter).toMatchObject({ id: counters[index].id, name: index === 0 ? "Counter A" : "Counter B" });
-    expect(Object.keys(res.body.counter).sort()).toEqual(["currentServing", "id", "name", "status", "waitingCount"]);
+    expect(Object.keys(res.body.counter).sort()).toEqual(["currentServing", "hasInService", "id", "name", "status", "waitingCount"]);
   });
   it.each([undefined, "token=invalid"])("rejects unauthenticated requests (%s)", async (cookie) => {
     const req = request(app).get(endpoint);
