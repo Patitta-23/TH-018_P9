@@ -1,7 +1,7 @@
 # Part E — Feature Engineering Contract: F-05 & F-06 Operator Counter Management
 
 > **Sprint 1** | Linked: FR-04, FR-05, FR-06, BR-03, BR-04 | File: `docs/sprints/sprint-1/F-05-F-06-operator.md`
-> Version history: v1.0 — initial contract (before implementation)
+> Version history: v1.0 — initial contract (before implementation); v1.1 — F-06 Close Counter Guard (`AC-38`, `400 CUSTOMER_IN_SERVICE`)
 
 ---
 
@@ -32,6 +32,7 @@ Request:  { status: "OPEN" | "CLOSED" }
 Response 200:
   { "counter": { "id": number, "status": "OPEN" | "CLOSED" } }
 
+Response 400 (F-06 Guard): { "error": "Cannot close counter while a customer is in service", "code": "CUSTOMER_IN_SERVICE" }
 Response 400: { "error": "status must be OPEN or CLOSED", "code": "INVALID_STATUS" }
 Response 403: { "error": "Not your counter",              "code": "FORBIDDEN" }   ← BR-04
 Response 404: { "error": "Counter not found",             "code": "COUNTER_NOT_FOUND" }
@@ -43,6 +44,7 @@ Response 404: { "error": "Counter not found",             "code": "COUNTER_NOT_F
 |-------|----------|-----------------|
 | **AC-14** | Operator opens their own counter | 200; `counter.status = OPEN`; DB updated |
 | **AC-18** | Operator acts on another operator's counter (BR-04) | 403 `FORBIDDEN` |
+| **AC-38** | Operator attempts to close counter while a customer is `IN_SERVICE` (F-06 Guard) | 400 `CUSTOMER_IN_SERVICE`; counter remains `OPEN` |
 
 ---
 
