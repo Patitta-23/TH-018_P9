@@ -681,3 +681,65 @@ describe("Lab 6 UAT defect regressions (DEFECT-001 & DEFECT-004)", () => {
     expect(screen.getByTestId("password-input")).toHaveValue("");
   });
 });
+
+// UI-08: Lab 7 BR-01 v1.1 — Max 2 active queues disables 3rd counter join & category join
+describe("UI-08: Max 2 active queues cap (Lab 7 BR-01 v1.1)", () => {
+  it("disables Join on a 3rd open counter and Join Best Counter when customer holds 2 active tickets", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes("/api/auth/me")) {
+        return Promise.resolve({ ok: false, status: 401, json: async () => ({}) } as Response);
+      }
+      if (u.includes("/api/auth/login")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { id: 1, email: "customer1@test.com", role: "CUSTOMER" } }),
+        } as Response);
+      }
+      if (u.includes("/api/board")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            counters: [
+              { id: 1, name: "Counter A", category: "GENERAL", status: "OPEN", currentServing: 0 },
+              { id: 2, name: "Counter B", category: "BILLING", status: "OPEN", currentServing: 0 },
+              { id: 3, name: "Counter C", category: "TECHNICAL", status: "OPEN", currentServing: 0 },
+            ],
+          }),
+        } as Response);
+      }
+      if (u.includes("/api/queues/my-ticket")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            tickets: [
+              {
+                ticket: { id: 101, queueNumber: 1, status: "WAITING", counter: { id: 1, name: "Counter A", currentServing: 0 } },
+                position: 0,
+              },
+              {
+                ticket: { id: 102, queueNumber: 1, status: "WAITING", counter: { id: 2, name: "Counter B", currentServing: 0 } },
+                position: 0,
+              },
+            ],
+          }),
+        } as Response);
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) } as Response);
+    });
+
+    render(<App />);
+    await waitFor(() => screen.getByTestId("login-form"));
+    fireEvent.change(screen.getByTestId("email-input"), { target: { value: "customer1@test.com" } });
+    fireEvent.change(screen.getByTestId("password-input"), { target: { value: "password123" } });
+    fireEvent.click(screen.getByTestId("login-btn"));
+
+    await waitFor(() => screen.getByTestId("customer-dashboard"));
+    expect(screen.getByTestId("join-btn-3")).toBeDisabled();
+    expect(screen.getByTestId("join-category-btn")).toBeDisabled();
+    expect(screen.getByTestId("max-active-queues-notice")).toBeInTheDocument();
+  });
+});
