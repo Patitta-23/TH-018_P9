@@ -12,15 +12,25 @@ interface User {
 interface Counter {
   id: number;
   name: string;
+  category?: string;
   status: "OPEN" | "CLOSED";
   currentServing: number;
   waitingCount?: number;
 }
 
+interface CounterAnalytics {
+  counterId: number;
+  servedCount: number;
+  skippedCount: number;
+  cancelledCount: number;
+  waitingCount: number;
+  avgWaitMinutes: number;
+}
+
 interface Ticket {
   id: number;
   queueNumber: number;
-  status: "WAITING" | "IN_SERVICE" | "SERVED" | "CANCELLED";
+  status: "WAITING" | "IN_SERVICE" | "SERVED" | "CANCELLED" | "SKIPPED";
   counter: Counter;
 }
 
@@ -44,6 +54,7 @@ function App() {
 
   // Customer state (supports multi-counter active tickets per AC-07b)
   const [counters, setCounters] = useState<Counter[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [myTickets, setMyTickets] = useState<TicketWithPosition[]>([]);
   const [joiningCounterId, setJoiningCounterId] = useState<number | null>(null);
   const [customerMsg, setCustomerMsg] = useState("");
@@ -51,6 +62,7 @@ function App() {
 
   // Operator state
   const [myCounter, setMyCounter] = useState<Counter | null>(null);
+  const [analytics, setAnalytics] = useState<CounterAnalytics | null>(null);
   const [counterLoading, setCounterLoading] = useState(true);
   const [counterLoadError, setCounterLoadError] = useState("");
   const [counterRetry, setCounterRetry] = useState(0);
@@ -362,6 +374,89 @@ function App() {
     }
   };
 
+  const loadAnalytics = useCallback(async (counterId: number) => {
+    try {
+      const res = await fetch(`/api/counters/${counterId}/analytics`, { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.analytics) setAnalytics(data.analytics);
+    } catch {
+      // Optional analytics load
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view === "operator" && myCounter?.id) {
+      void loadAnalytics(myCounter.id);
+    }
+  }, [view, myCounter?.id, loadAnalytics]);
+
+  const handleSkipCustomer = async () => {
+    if (!myCounter) return;
+    setOperatorMsg("");
+    setOperatorError("");
+    try {
+      const res = await fetch(`/api/counters/${myCounter.id}/skip`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOperatorError(data.error ?? "Failed to skip customer.");
+        return;
+      }
+      setOperatorMsg(`⏭️ Ticket #${data.ticket.queueNumber} marked as SKIPPED.`);
+      void loadAnalytics(myCounter.id);
+    } catch {
+      setOperatorError("Failed to skip customer.");
+    }
+  };
+
+  const handleDailyReset = async () => {
+    if (!myCounter) return;
+    setOperatorMsg("");
+    setOperatorError("");
+    try {
+      const res = await fetch(`/api/counters/${myCounter.id}/reset-daily`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOperatorError(data.error ?? "Failed to reset daily queue.");
+        return;
+      }
+      setMyCounter((prev) => (prev ? { ...prev, currentServing: 0, waitingCount: 0 } : prev));
+      setOperatorMsg(`🔄 Daily reset complete (${data.archivedTicketsCount ?? 0} archived).`);
+      void loadAnalytics(myCounter.id);
+    } catch {
+      setOperatorError("Failed to reset daily queue.");
+    }
+  };
+
+  const handleJoinByCategory = async () => {
+    const category = selectedCategory === "ALL" ? "GENERAL" : selectedCategory;
+    setCustomerMsg("");
+    setCustomerError("");
+    try {
+      const res = await fetch("/api/queues/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ category }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCustomerError(data.error ?? "Could not join queue by category.");
+        return;
+      }
+      setCustomerMsg(`Joined ${category} queue! Your ticket is #${data.ticket.queueNumber}`);
+      await Promise.all([loadBoard(), loadMyTicket()]);
+    } catch {
+      setCustomerError("Could not join queue by category.");
+    }
+  };
+
   // ─────────────────────────────────────────────────────
   // RENDER: Shared nav bar
   // ─────────────────────────────────────────────────────
@@ -594,6 +689,27 @@ function App() {
                   </button>
                 </div>
                 <div className="card-body">
+                  <div className="d-flex gap-2 mb-3 align-items-center">
+                    <select
+                      className="form-select form-select-sm w-auto"
+                      value={selectedCategory}
+                      onChange={(e) => setSelectedCategory(e.target.value)}
+                      data-testid="category-select"
+                    >
+                      <option value="ALL">All Categories</option>
+                      <option value="GENERAL">GENERAL</option>
+                      <option value="BILLING">BILLING</option>
+                      <option value="TECHNICAL">TECHNICAL</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      onClick={handleJoinByCategory}
+                      data-testid="join-category-btn"
+                    >
+                      Join Best Counter
+                    </button>
+                  </div>
                   {counters.length === 0 ? (
                     <p className="text-muted">No counters available.</p>
                   ) : (
@@ -737,7 +853,32 @@ function App() {
                       >
                         ✅ Mark as Served
                       </button>
+                      <button
+                        className="btn btn-outline-warning"
+                        onClick={handleSkipCustomer}
+                        disabled={myCounter.status === "CLOSED"}
+                        data-testid="skip-btn"
+                      >
+                        ⏭️ Skip / No-Show
+                      </button>
+                      <button
+                        className="btn btn-outline-danger"
+                        onClick={handleDailyReset}
+                        data-testid="daily-reset-btn"
+                      >
+                        🔄 Daily Reset
+                      </button>
                     </div>
+                    {analytics && (
+                      <div className="card mt-3 bg-light" data-testid="operator-analytics">
+                        <div className="card-body py-2 px-3 small">
+                          <strong>Today&apos;s Analytics:</strong>{" "}
+                          Served: <span>{analytics.servedCount}</span> |{" "}
+                          Skipped: <span>{analytics.skippedCount}</span> |{" "}
+                          Avg Wait: <span>{analytics.avgWaitMinutes} min</span>
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="text-muted" data-testid="no-counter-msg">
@@ -765,4 +906,3 @@ function App() {
 }
 
 export default App;
-
