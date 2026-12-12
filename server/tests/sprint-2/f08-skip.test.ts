@@ -57,6 +57,22 @@ describe("F-08: POST /api/counters/:id/skip — Skip / No-Show Handling", () => 
     expect(skipRes.body.code).toBe("NO_IN_SERVICE");
   });
 
+  it("TEST-20b (AC-20b): Returns 400 COUNTER_CLOSED and leaves IN_SERVICE ticket unchanged when counter is CLOSED", async () => {
+    const joinRes = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
+    await request(app)
+      .patch(`/api/counters/${counter1Id}/status`)
+      .set("Cookie", operator1Cookie)
+      .send({ status: "CLOSED" });
+
+    const skipRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", operator1Cookie);
+    expect(skipRes.status).toBe(400);
+    expect(skipRes.body.code).toBe("COUNTER_CLOSED");
+
+    const persisted = await prisma.queueTicket.findUniqueOrThrow({ where: { id: joinRes.body.ticket.id } });
+    expect(persisted.status).toBe("IN_SERVICE");
+  });
+
   it("TEST-21 (AC-21): Enforces BR-04 & role guard (403 FORBIDDEN)", async () => {
     const otherOpRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", operator2Cookie);
     expect(otherOpRes.status).toBe(403);
@@ -64,6 +80,27 @@ describe("F-08: POST /api/counters/:id/skip — Skip / No-Show Handling", () => 
 
     const custRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", customerCookie);
     expect(custRes.status).toBe(403);
+    expect(custRes.body.code).toBe("FORBIDDEN");
+  });
+
+  it("TEST-21b (AC-21b): Rejects unauthenticated (401) and forbidden (403) requests without mutating DB state", async () => {
+    const joinRes = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    await request(app).post(`/api/counters/${counter1Id}/next`).set("Cookie", operator1Cookie);
+
+    const unauthRes = await request(app).post(`/api/counters/${counter1Id}/skip`);
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.body.code).toBe("UNAUTHORIZED");
+
+    const otherOpRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", operator2Cookie);
+    expect(otherOpRes.status).toBe(403);
+    expect(otherOpRes.body.code).toBe("FORBIDDEN");
+
+    const custRes = await request(app).post(`/api/counters/${counter1Id}/skip`).set("Cookie", customerCookie);
+    expect(custRes.status).toBe(403);
+    expect(custRes.body.code).toBe("FORBIDDEN");
+
+    const persisted = await prisma.queueTicket.findUniqueOrThrow({ where: { id: joinRes.body.ticket.id } });
+    expect(persisted.status).toBe("IN_SERVICE");
   });
 
   it("TEST-22 (AC-22): Skipped customer can join the same counter again", async () => {
