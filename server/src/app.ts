@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import path from "path";
 import fs from "fs";
 import { PrismaClient } from "@prisma/client";
+import { ensureCounterServiceDate, utcDateKey } from "./services/daily-reset";
 import { requireAuth, requireRole, AuthRequest } from "./middleware/auth";
 
 const app = express();
@@ -94,13 +95,27 @@ app.get("/api/auth/me", requireAuth, (req: AuthRequest, res) => {
 // PUBLIC BOARD (no auth required)
 // ═════════════════════════════════════════════════════════
 
+// ═════════════════════════════════════════════════════════
+// SPRINT 2 HELPERS — BR-05 Daily Reset
+// ═════════════════════════════════════════════════════════
+
 // GET /api/board
-// Returns all counters with their current serving number.
-// Accessible without login (FR-07).
-app.get("/api/board", async (_req, res) => {
+// Returns all counters with their current serving number (and optional category filter).
+// Accessible without login (FR-07, F-09).
+app.get("/api/board", async (req, res) => {
   try {
+    const hasCategoryQuery = typeof req.query.category === "string";
+    const categoryParam = hasCategoryQuery ? String(req.query.category).trim() : "";
+    const where =
+      categoryParam && categoryParam.toUpperCase() !== "ALL"
+        ? { category: categoryParam }
+        : undefined;
+
     const counters = await prisma.counter.findMany({
-      select: { id: true, name: true, status: true, currentServing: true },
+      where,
+      select: hasCategoryQuery
+        ? { id: true, name: true, category: true, status: true, currentServing: true }
+        : { id: true, name: true, status: true, currentServing: true },
       orderBy: { id: "asc" },
     });
     res.status(200).json({ counters });
@@ -151,17 +166,45 @@ app.post(
   requireAuth,
   requireRole("CUSTOMER"),
   async (req: AuthRequest, res) => {
-    const { counter_id } = req.body as { counter_id?: number };
+    const body = req.body as { counter_id?: number; counterId?: number; category?: string };
+    const requestedCounterId = body.counter_id ?? body.counterId;
+    const requestedCategory = typeof body.category === "string" ? body.category.trim() : "";
     const customerId = req.user!.id;
 
-    if (!counter_id) {
-      res.status(400).json({ error: "counter_id is required", code: "MISSING_FIELDS" });
+    if (!requestedCounterId && !requestedCategory) {
+      res.status(400).json({ error: "counter_id or category is required", code: "MISSING_FIELDS" });
       return;
     }
 
     try {
+      let targetCounterId = requestedCounterId;
+
+      if (!targetCounterId && requestedCategory) {
+        // F-09: Route to OPEN counter in the requested category with fewest WAITING tickets
+        const candidates = await prisma.counter.findMany({
+          where: { category: requestedCategory, status: "OPEN" },
+          include: {
+            _count: {
+              select: { tickets: { where: { status: "WAITING" } } },
+            },
+          },
+          orderBy: { id: "asc" },
+        });
+
+        if (candidates.length === 0) {
+          res.status(404).json({
+            error: "No open counter available for category",
+            code: "NO_OPEN_COUNTER_FOR_CATEGORY",
+          });
+          return;
+        }
+
+        candidates.sort((a, b) => a._count.tickets - b._count.tickets || a.id - b.id);
+        targetCounterId = candidates[0].id;
+      }
+
       // BR-02: Counter must exist and be OPEN
-      const counter = await prisma.counter.findUnique({ where: { id: counter_id } });
+      const counter = await prisma.counter.findUnique({ where: { id: targetCounterId } });
       if (!counter) {
         res.status(404).json({ error: "Counter not found", code: "COUNTER_NOT_FOUND" });
         return;
@@ -171,12 +214,17 @@ app.post(
         return;
       }
 
-      // BR-01 & Concurrency protection: Atomic transaction for duplicate check & queue allocation
+      // BR-01, BR-05 & Concurrency protection: Atomic transaction
       const result = await prisma.$transaction(async (tx) => {
+        // Serialize allocation/duplicate checks for this counter, including rollover.
+        await tx.$queryRaw`SELECT id FROM "Counter" WHERE id = ${counter.id} FOR UPDATE`;
+        const lockedCounter = await tx.counter.findUniqueOrThrow({ where: { id: counter.id } });
+        const { serviceDate } = await ensureCounterServiceDate(tx, lockedCounter);
+
         const existing = await tx.queueTicket.findFirst({
           where: {
             customerId,
-            counterId: counter_id,
+            counterId: counter.id,
             status: { in: ["WAITING", "IN_SERVICE"] },
           },
         });
@@ -184,14 +232,18 @@ app.post(
           return { error: "DUPLICATE_TICKET" as const };
         }
 
+        const serviceDayStart = new Date(`${utcDateKey(serviceDate)}T00:00:00.000Z`);
         const last = await tx.queueTicket.findFirst({
-          where: { counterId: counter_id },
+          where: {
+            counterId: counter.id,
+            createdAt: { gte: serviceDayStart },
+          },
           orderBy: { queueNumber: "desc" },
         });
         const queueNumber = (last?.queueNumber ?? 0) + 1;
 
         const ticket = await tx.queueTicket.create({
-          data: { queueNumber, status: "WAITING", customerId, counterId: counter_id },
+          data: { queueNumber, status: "WAITING", customerId, counterId: counter.id },
         });
 
         return { ticket };
@@ -205,7 +257,13 @@ app.post(
         return;
       }
 
-      res.status(201).json({ ticket: result.ticket });
+      res.status(201).json({
+        ticket: {
+          ...result.ticket,
+          counterName: counter.name,
+          category: counter.category,
+        },
+      });
     } catch (error) {
       console.error("Join queue failed:", error);
       res.status(500).json({ error: "Failed to join queue" });
@@ -431,7 +489,7 @@ app.post(
       const [updatedTicket] = await prisma.$transaction([
         prisma.queueTicket.update({
           where: { id: nextTicket.id },
-          data: { status: "IN_SERVICE" },
+          data: { status: "IN_SERVICE", calledAt: new Date() },
         }),
         prisma.counter.update({
           where: { id: counterId },
@@ -492,6 +550,176 @@ app.post(
   }
 );
 
+// POST /api/counters/:id/skip (Sprint 2 — F-08)
+// Operator marks the current IN_SERVICE customer as SKIPPED (no-show).
+app.post(
+  "/api/counters/:id/skip",
+  requireAuth,
+  requireRole("OPERATOR"),
+  async (req: AuthRequest, res) => {
+    const counterId = parseInt(req.params.id);
+    const operatorId = req.user!.id;
+
+    try {
+      const counter = await prisma.counter.findUnique({ where: { id: counterId } });
+      if (!counter) {
+        res.status(404).json({ error: "Counter not found", code: "COUNTER_NOT_FOUND" });
+        return;
+      }
+      if (counter.operatorId !== operatorId) {
+        res.status(403).json({ error: "Not your counter", code: "FORBIDDEN" });
+        return;
+      }
+      if (counter.status === "CLOSED") {
+        res.status(400).json({ error: "Counter is closed", code: "COUNTER_CLOSED" });
+        return;
+      }
+
+      const inServiceTicket = await prisma.queueTicket.findFirst({
+        where: { counterId, status: "IN_SERVICE" },
+      });
+      if (!inServiceTicket) {
+        res.status(404).json({ error: "No customer in service", code: "NO_IN_SERVICE" });
+        return;
+      }
+
+      const updated = await prisma.queueTicket.update({
+        where: { id: inServiceTicket.id },
+        data: { status: "SKIPPED" },
+      });
+
+      res.status(200).json({
+        ticket: {
+          id: updated.id,
+          queueNumber: updated.queueNumber,
+          status: updated.status,
+          counterId: updated.counterId,
+        },
+      });
+    } catch (error) {
+      console.error("Skip customer failed:", error);
+      res.status(500).json({ error: "Failed to skip customer" });
+    }
+  }
+);
+
+// POST /api/counters/:id/reset-daily (Sprint 2 — BR-05)
+// Operator resets counter currentServing to 0 and archives leftover active tickets.
+app.post(
+  "/api/counters/:id/reset-daily",
+  requireAuth,
+  requireRole("OPERATOR"),
+  async (req: AuthRequest, res) => {
+    const counterId = parseInt(req.params.id);
+    const operatorId = req.user!.id;
+
+    try {
+      const counter = await prisma.counter.findUnique({ where: { id: counterId } });
+      if (!counter) {
+        res.status(404).json({ error: "Counter not found", code: "COUNTER_NOT_FOUND" });
+        return;
+      }
+      if (counter.operatorId !== operatorId) {
+        res.status(403).json({ error: "Not your counter", code: "FORBIDDEN" });
+        return;
+      }
+
+      const now = new Date();
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Counter" WHERE id = ${counterId} FOR UPDATE`;
+        const archived = await tx.queueTicket.updateMany({
+          where: { counterId, status: { in: ["WAITING", "IN_SERVICE"] } },
+          data: { status: "CANCELLED" },
+        });
+        const updatedCounter = await tx.counter.update({
+          where: { id: counterId },
+          data: { currentServing: 0, serviceDate: now },
+        });
+        return { updatedCounter, archivedTicketsCount: archived.count };
+      });
+
+      res.status(200).json({
+        counter: {
+          id: result.updatedCounter.id,
+          currentServing: result.updatedCounter.currentServing,
+          serviceDate: result.updatedCounter.serviceDate,
+        },
+        archivedTicketsCount: result.archivedTicketsCount,
+      });
+    } catch (error) {
+      console.error("Daily reset failed:", error);
+      res.status(500).json({ error: "Failed to reset daily queue" });
+    }
+  }
+);
+
+// GET /api/counters/:id/analytics (Sprint 3 — F-10)
+// Operator views queue statistics and average wait time for their assigned counter.
+app.get(
+  "/api/counters/:id/analytics",
+  requireAuth,
+  requireRole("OPERATOR"),
+  async (req: AuthRequest, res) => {
+    const counterId = parseInt(req.params.id);
+    const operatorId = req.user!.id;
+
+    try {
+      const counter = await prisma.counter.findUnique({ where: { id: counterId } });
+      if (!counter) {
+        res.status(404).json({ error: "Counter not found", code: "COUNTER_NOT_FOUND" });
+        return;
+      }
+      if (counter.operatorId !== operatorId) {
+        res.status(403).json({ error: "Not your counter", code: "FORBIDDEN" });
+        return;
+      }
+
+      const dayStart = new Date(`${utcDateKey(counter.serviceDate)}T00:00:00.000Z`);
+      const tickets = await prisma.queueTicket.findMany({
+        where: { counterId, createdAt: { gte: dayStart } },
+        select: { status: true, createdAt: true, calledAt: true, updatedAt: true },
+      });
+
+      let servedCount = 0;
+      let skippedCount = 0;
+      let cancelledCount = 0;
+      let waitingCount = 0;
+      let totalWaitMs = 0;
+
+      for (const t of tickets) {
+        if (t.status === "SERVED") {
+          servedCount++;
+          const waitEnd = t.calledAt ?? t.updatedAt;
+          totalWaitMs += Math.max(0, waitEnd.getTime() - t.createdAt.getTime());
+        } else if (t.status === "SKIPPED") {
+          skippedCount++;
+        } else if (t.status === "CANCELLED") {
+          cancelledCount++;
+        } else if (t.status === "WAITING") {
+          waitingCount++;
+        }
+      }
+
+      const avgWaitMinutes =
+        servedCount === 0 ? 0 : Math.round((totalWaitMs / servedCount / 60000) * 10) / 10;
+
+      res.status(200).json({
+        analytics: {
+          counterId,
+          servedCount,
+          skippedCount,
+          cancelledCount,
+          waitingCount,
+          avgWaitMinutes,
+        },
+      });
+    } catch (error) {
+      console.error("Analytics fetch failed:", error);
+      res.status(500).json({ error: "Failed to load counter analytics" });
+    }
+  }
+);
+
 // ═════════════════════════════════════════════════════════
 // HEALTH / READINESS (required by deploy.sh smoke test)
 // ═════════════════════════════════════════════════════════
@@ -531,4 +759,3 @@ if (clientDistPath) {
 }
 
 export { app, prisma };
-
