@@ -418,6 +418,20 @@ app.delete(
 // COUNTER ROUTES — Operator only
 // ═════════════════════════════════════════════════════════
 
+// ── Counter ID Path Helper ────────────────────────────────
+function parseCounterId(rawId: string, res: express.Response): number | null {
+  if (!/^\d+$/.test(rawId)) {
+    res.status(400).json({ error: "Invalid counter ID", code: "INVALID_COUNTER_ID" });
+    return null;
+  }
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid counter ID", code: "INVALID_COUNTER_ID" });
+    return null;
+  }
+  return id;
+}
+
 // PATCH /api/counters/:id/status
 // Operator opens or closes their assigned counter (FR-06).
 // BR-04: Operator can only act on their own counter.
@@ -426,7 +440,8 @@ app.patch(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
     const { status } = req.body as { status?: string };
 
@@ -491,7 +506,8 @@ app.post(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
 
     try {
@@ -557,7 +573,8 @@ app.post(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
 
     try {
@@ -601,7 +618,8 @@ app.post(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
 
     try {
@@ -654,7 +672,8 @@ app.post(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
 
     try {
@@ -704,7 +723,8 @@ app.get(
   requireAuth,
   requireRole("OPERATOR"),
   async (req: AuthRequest, res) => {
-    const counterId = parseInt(req.params.id);
+    const counterId = parseCounterId(req.params.id, res);
+    if (counterId === null) return;
     const operatorId = req.user!.id;
 
     try {

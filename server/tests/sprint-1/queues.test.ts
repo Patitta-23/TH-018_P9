@@ -295,3 +295,32 @@ describe("TEST-13: DELETE /api/queues/my-ticket — IN_SERVICE blocked", () => {
   });
 });
 
+// ─────────────────────────────────────────────────────────
+// TEST-13b / BR-04: Cross-user ticket cancellation blocked
+// ─────────────────────────────────────────────────────────
+describe("TEST-13b: DELETE /api/queues/my-ticket — cross-user isolation", () => {
+  it("returns 404 NO_ACTIVE_TICKET when another customer passes victim ticket_id and leaves DB unchanged", async () => {
+    const joinRes = await request(app)
+      .post("/api/queues/join")
+      .set("Cookie", customerCookie)
+      .send({ counter_id: counterId });
+    expect(joinRes.status).toBe(201);
+
+    const cust2Login = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "customer2@test.com", password: "password123" });
+    const customer2Cookie = cust2Login.headers["set-cookie"]?.[0] ?? "";
+
+    const crossCancel = await request(app)
+      .delete(`/api/queues/my-ticket?ticket_id=${joinRes.body.ticket.id}`)
+      .set("Cookie", customer2Cookie);
+    expect(crossCancel.status).toBe(404);
+    expect(crossCancel.body.code).toBe("NO_ACTIVE_TICKET");
+
+    const persisted = await prisma.queueTicket.findUniqueOrThrow({
+      where: { id: joinRes.body.ticket.id },
+    });
+    expect(persisted.status).toBe("WAITING");
+  });
+});
+

@@ -1,7 +1,7 @@
 # Part A — Software Requirements Specification (SRS)
 
 > **Points:** 10 | **Artifact:** `docs/srs.md`  
-> **Revision:** v2.0 (Updated for Deliverable 2 — Sprint 2 completion & Sprint 3 progress)
+> **Revision:** v3.0 (Updated for Final Project Delivery — Integrated Sprints 1–3 + Lab 7 & Final Hardening)
 
 ---
 
@@ -28,21 +28,21 @@
 
 ## A.3 Product Scope
 
-**In scope (Sprint 1 — Completed & UAT Accepted):**
-- Customer and Operator authentication (login / logout) via JWT HTTP-only cookie
-- Customer: join an open queue, view active tickets + position, cancel WAITING ticket
-- Operator: open/close assigned counter, call next customer, mark current customer as served
-- Public queue board displayed on `/` for unauthenticated visitors and authenticated users
+**In scope (Sprint 1 — Released & Maintained through Lab 6/7):**
+- Customer and Operator authentication (login / logout) via JWT HTTP-only cookie (`DEFECT-004` form reset)
+- Customer: join an open queue (up to 2 active queues per `BR-01` v1.1), view active tickets + position, cancel WAITING ticket
+- Operator: open/close assigned counter (blocked if `IN_SERVICE` per `AC-38`), call next customer, mark current customer as served
+- Public queue board displayed on `/` for unauthenticated visitors and authenticated users (`DEFECT-001`)
 - Role-based access control and counter ownership enforced at API level
 
-**In scope (Sprint 2 — Core Expansion):**
+**In scope (Sprint 2 — Core Expansion, Integrated on `main`):**
 - **F-08:** Operator skip / no-show handling (`POST /api/counters/:id/skip`, `SKIPPED` status)
 - **F-09:** Queue category routing (`Counter.category`, board category filter, auto-routing to open counter with fewest waiting tickets)
 - **BR-05:** Daily queue number reset (lazy UTC rollover on join, explicit operator `/reset-daily`, `FOR UPDATE` row locking, scheduled Cloud Run Job script)
 
-**In scope (Sprint 3 — Implemented Progress & Infrastructure):**
-- **F-10 (Implemented & Tested):** Operator analytics dashboard (`GET /api/counters/:id/analytics` with `servedCount`, `skippedCount`, `cancelledCount`, `waitingCount`, and `avgWaitMinutes` computed from `calledAt - createdAt`)
-- **Infra (Implemented in Lab 5 & BR-05):** Multi-stage Docker packaging, GitHub Actions CI/CD, GCP Cloud Run + Cloud SQL deployment, and Cloud Scheduler provisioning script (`deploy/setup-daily-reset-scheduler.sh`)
+**In scope (Sprint 3 — Completed & Integrated on `main`):**
+- **F-10:** Operator analytics dashboard (`GET /api/counters/:id/analytics` with `servedCount`, `skippedCount`, `cancelledCount`, `waitingCount`, and `avgWaitMinutes` computed from `calledAt - createdAt`)
+- **Infra:** Multi-stage Docker packaging, GitHub Actions CI/CD, GCP Cloud Run + Cloud SQL deployment, and Cloud Scheduler provisioning script (`deploy/setup-daily-reset-scheduler.sh`)
 
 **Explicit exclusions:**
 - Admin role (managing operators / users)
