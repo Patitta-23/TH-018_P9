@@ -121,8 +121,9 @@ Using `$transaction` ensures `currentServing` and ticket status stay consistent 
 | TEST-16 | AC-16 | Integration (API) | 1 IN_SERVICE + 1 WAITING ticket | POST `/api/counters/1/next` | 400 `CUSTOMER_IN_SERVICE` |
 | TEST-17 | AC-17 | Integration (API) | 1 IN_SERVICE ticket | POST `/api/counters/1/serve` | 200; ticket → SERVED |
 | TEST-18 | AC-18 | Integration (API) | Operator2 tries counter1 (owned by Operator1) | POST `/api/counters/1/next` | 403 `FORBIDDEN` |
+| TEST-38 | AC-38 | Integration (API) | Counter1 OPEN with `IN_SERVICE` ticket; Operator1 tries closing | PATCH `/api/counters/1/status` `{ status: "CLOSED" }` | 400 `CUSTOMER_IN_SERVICE`; counter remains `OPEN`; succeeds after `/serve` |
 
-**Test file:** `server/tests/sprint-1/counters.test.ts`
+**Test file:** `server/tests/sprint-1/counters.test.ts` (and `client/src/operator-counter.test.tsx` for UI disabled state)
 
 > **TDD note:** TEST-16 (BR-03) and TEST-18 (BR-04) written before implementation. Both initially failed; enforcement added to route handler; both now pass.
 

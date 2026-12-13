@@ -82,4 +82,73 @@ describe("Sprint 2 & 3 UI Tests (F-08 Skip, F-09 Category, BR-05 Reset, F-10 Ana
     expect(await screen.findByTestId("category-select")).toBeInTheDocument();
     expect(screen.getByTestId("join-category-btn")).toBeInTheDocument();
   });
+
+  it("clears hasInService on Daily Reset and decrements waitingCount on Call Next", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/me") {
+        return {
+          ok: true,
+          json: async () => ({ id: 3, email: "operator1@test.com", role: "OPERATOR" }),
+        } as Response;
+      }
+      if (url === "/api/counters/my-counter") {
+        return {
+          ok: true,
+          json: async () => ({
+            counter: {
+              id: 1,
+              name: "Counter A",
+              status: "OPEN",
+              currentServing: 1,
+              waitingCount: 2,
+              hasInService: false,
+              category: "GENERAL",
+            },
+          }),
+        } as Response;
+      }
+      if (url === "/api/counters/1/analytics") {
+        return {
+          ok: true,
+          json: async () => ({
+            analytics: { counterId: 1, servedCount: 0, skippedCount: 0, cancelledCount: 0, waitingCount: 2, avgWaitMinutes: 0 },
+          }),
+        } as Response;
+      }
+      if (url === "/api/counters/1/next") {
+        return {
+          ok: true,
+          json: async () => ({ ticket: { id: 11, queueNumber: 2, status: "IN_SERVICE", counterId: 1 } }),
+        } as Response;
+      }
+      if (url === "/api/counters/1/reset-daily") {
+        return {
+          ok: true,
+          json: async () => ({
+            counter: { id: 1, currentServing: 0, serviceDate: "2026-12-13T00:00:00.000Z" },
+            archivedTicketsCount: 2,
+          }),
+        } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+
+    render(<App />);
+
+    expect(await screen.findByTestId("waiting-count")).toHaveTextContent("2");
+    expect(screen.getByTestId("close-counter-btn")).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId("call-next-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("close-counter-btn")).toBeDisabled();
+      expect(screen.getByTestId("waiting-count")).toHaveTextContent("1");
+    });
+
+    fireEvent.click(screen.getByTestId("daily-reset-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("waiting-count")).toHaveTextContent("0");
+      expect(screen.getByTestId("close-counter-btn")).toBeEnabled();
+    });
+  });
 });

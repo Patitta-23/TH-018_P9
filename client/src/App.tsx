@@ -352,8 +352,16 @@ function App() {
       }
       setOperatorMsg(`📢 Now serving #${data.ticket.queueNumber}`);
       setMyCounter((prev) =>
-        prev ? { ...prev, currentServing: data.ticket.queueNumber, hasInService: true } : prev
+        prev
+          ? {
+              ...prev,
+              currentServing: data.ticket.queueNumber,
+              hasInService: true,
+              waitingCount: Math.max(0, (prev.waitingCount ?? 0) - 1),
+            }
+          : prev
       );
+      void loadAnalytics(myCounter.id);
     } catch {
       setOperatorError("Failed to call next customer.");
     }
@@ -375,6 +383,7 @@ function App() {
       }
       setOperatorMsg(`✅ Ticket #${data.ticket.id} marked as SERVED.`);
       setMyCounter((prev) => (prev ? { ...prev, hasInService: false } : prev));
+      void loadAnalytics(myCounter.id);
     } catch {
       setOperatorError("Failed to mark as served.");
     }
@@ -433,7 +442,9 @@ function App() {
         setOperatorError(data.error ?? "Failed to reset daily queue.");
         return;
       }
-      setMyCounter((prev) => (prev ? { ...prev, currentServing: 0, waitingCount: 0 } : prev));
+      setMyCounter((prev) =>
+        prev ? { ...prev, currentServing: 0, waitingCount: 0, hasInService: false } : prev
+      );
       setOperatorMsg(`🔄 Daily reset complete (${data.archivedTicketsCount ?? 0} archived).`);
       void loadAnalytics(myCounter.id);
     } catch {

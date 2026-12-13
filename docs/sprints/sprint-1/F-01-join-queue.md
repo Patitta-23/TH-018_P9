@@ -100,7 +100,7 @@ AND status IN ('WAITING', 'IN_SERVICE')
 | TEST-36 | AC-36 | Integration (API) | Customer has 2 active tickets (Counters 1 & 2); Counter 3 OPEN | POST `/api/queues/join` `{ counterId: 3 }` or `{ category }` | 400 `MAX_ACTIVE_QUEUES_REACHED`; DB still has 2 active tickets |
 | TEST-37 | AC-37 | Integration (API) | Customer has 2 active tickets; 1 becomes `CANCELLED` / `SERVED` / `SKIPPED` | POST `/api/queues/join` `{ counterId: 3 }` | 201; new ticket created (active count returns to 2) |
 
-**Test file:** `server/tests/sprint-1/queues.test.ts`
+**Test files:** `server/tests/sprint-1/queues.test.ts` (`TEST-06`–`TEST-08`) and `server/tests/sprint-1/br01-max-active.test.ts` (`TEST-35`–`TEST-37`)
 
 > **TDD note:** TEST-07 was written first (expected to fail), then BR-01 check added to route handler (now passes). Commit sequence visible in Git history.
 

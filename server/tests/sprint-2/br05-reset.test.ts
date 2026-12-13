@@ -114,4 +114,20 @@ describe("BR-05: Daily Queue Number Reset", () => {
     const cust = await request(app).post(`/api/counters/${counter1Id}/reset-daily`).set("Cookie", customerCookie);
     expect(cust.status).toBe(403);
   });
+
+  it("TEST-29b: Rejects unauthenticated (401) and invalid counterId (400) without mutating DB", async () => {
+    const join = await request(app).post("/api/queues/join").set("Cookie", customerCookie).send({ counterId: counter1Id });
+    expect(join.status).toBe(201);
+
+    const unauth = await request(app).post(`/api/counters/${counter1Id}/reset-daily`);
+    expect(unauth.status).toBe(401);
+    expect(unauth.body.code).toBe("UNAUTHORIZED");
+
+    const badId = await request(app).post("/api/counters/not-a-number/reset-daily").set("Cookie", operator1Cookie);
+    expect(badId.status).toBe(400);
+    expect(badId.body.code).toBe("INVALID_COUNTER_ID");
+
+    const persisted = await prisma.queueTicket.findUniqueOrThrow({ where: { id: join.body.ticket.id } });
+    expect(persisted.status).toBe("WAITING");
+  });
 });

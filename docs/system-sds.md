@@ -1,7 +1,7 @@
 # Part C — System-Level Software Design Specification (SDS)
 
 > **Points:** 15 | **Artifact:** `docs/system-sds.md`  
-> **Revision:** v2.0 (Updated for Deliverable 2 — Sprint 2 completion & Sprint 3 progress)
+> **Revision:** v3.0 (Updated for Final Project Delivery — Sprints 1–3 + Lab 7 & Final Hardening)
 
 ---
 
@@ -83,6 +83,8 @@ QueueTicket
 - `User.email` — unique index
 - `Counter.operatorId` — unique nullable FK (one-to-one operator assignment)
 - **BR-01 duplicate prevention & active queue cap (Lab 7 v1.1):** application-level checks inside the transaction filtering `status IN (WAITING, IN_SERVICE)` per `(customerId, counterId)` (`400 DUPLICATE_TICKET`) and globally per `customerId` (`COUNT(*) >= 2` → `400 MAX_ACTIVE_QUEUES_REACHED`)
+- **F-06 Close Counter Guard (`AC-38`):** `PATCH /api/counters/:id/status` acquires `SELECT ... FOR UPDATE` on the counter row when closing and rejects with `400 CUSTOMER_IN_SERVICE` if any ticket is `IN_SERVICE`. `GET /api/counters/my-counter` returns `hasInService: boolean` for UI guard consistency.
+- **Path ID Validation:** All `/api/counters/:id/*` endpoints validate positive integer `:id` via `parseCounterId`, returning `400 INVALID_COUNTER_ID` instead of unhandled `500` Prisma errors.
 - **Queue number allocation & BR-05 concurrency (`REG-S2-01`..`04`):** `POST /api/queues/join` and `resetDailyQueues` acquire `SELECT id FROM "Counter" WHERE id = $id FOR UPDATE` inside `prisma.$transaction`, ensuring sequential `queueNumber` allocation without reusing cancelled numbers within the same UTC `serviceDate`
 - **Database Migrations:**
   - `20261114152646_init` — initial schema (`User`, `Counter`, `QueueTicket`)
@@ -117,8 +119,8 @@ QueueTicket
 | POST | `/api/queues/join` | Yes | Customer | Join counter (`counter_id`/`counterId`) or auto-route by `category` (`F-01`, `F-09`, `BR-05`) |
 | GET | `/api/queues/my-ticket` | Yes | Customer | View active tickets + queue position (`F-02`) |
 | DELETE | `/api/queues/my-ticket` | Yes | Customer | Cancel `WAITING` ticket (`F-03`) |
-| GET | `/api/counters/my-counter` | Yes | Operator | Load operator's assigned counter + `waitingCount` (`BR-04`, `DEFECT-002`) |
-| PATCH | `/api/counters/:id/status` | Yes | Operator | Open/close counter (`F-06`, `BR-04`) |
+| `GET` | `/api/counters/my-counter` | Yes | Operator | Load operator's assigned counter + `waitingCount` + `hasInService` (`BR-04`, `DEFECT-002`, `AC-38`) |
+| `PATCH` | `/api/counters/:id/status` | Yes | Operator | Open/close counter; blocks `CLOSED` when `IN_SERVICE` (`F-06`, `AC-38`, `BR-04`) |
 | POST | `/api/counters/:id/next` | Yes | Operator | Call next `WAITING` customer, sets `IN_SERVICE` & `calledAt` (`F-05`, `BR-03`, `BR-04`) |
 | POST | `/api/counters/:id/serve` | Yes | Operator | Mark `IN_SERVICE` ticket as `SERVED` (`F-05`, `BR-04`) |
 | POST | `/api/counters/:id/skip` | Yes | Operator | Mark `IN_SERVICE` ticket as `SKIPPED` (`F-08`, `BR-04`) |
